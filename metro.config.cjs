@@ -25,6 +25,14 @@ defaultConfig.resolver.resolveRequest = (...resolveRequestArguments) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
+const expoStreamsPolyfillPath = require.resolve('expo/virtual/streams.js');
+const defaultGetPolyfills = defaultConfig.serializer.getPolyfills;
+defaultConfig.serializer.getPolyfills = (context) => {
+  const polyfills = defaultGetPolyfills(context);
+  if (polyfills.includes(expoStreamsPolyfillPath)) return polyfills;
+  return [...polyfills, expoStreamsPolyfillPath];
+};
+
 const grabConfig = withReactNativeGrab(defaultConfig);
 const rozeniteConfig = withRozenite(grabConfig, {
   enabled: process.env.WITH_ROZENITE === 'true',
