@@ -42,20 +42,20 @@ importers:
         specifier: 3.1.1
         version: 3.1.1(echarts@6.1.0)(react-native-gesture-handler@3.3.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(zrender@6.1.0)
       '@xstate/react':
-        specifier: ^7.0.0-alpha.1
+        specifier: 7.0.0-alpha.1
         version: 7.0.0-alpha.1(@types/react@19.3.3)(react@19.3.0)(xstate@6.0.0-alpha.20)
       '@xstate/store':
-        specifier: ^4.1.0
-        version: 4.1.0
+        specifier: ^4.3.0
+        version: 4.3.0(xstate@6.0.0-alpha.20)
       '@xstate/store-react':
-        specifier: ^2.0.0
-        version: 2.0.0(react@19.3.0)
+        specifier: ^2.1.0
+        version: 2.1.0(react@19.3.0)(xstate@6.0.0-alpha.20)
       echarts:
         specifier: 6.1.0
         version: 6.1.0
       effect:
-        specifier: ^3.21.4
-        version: 3.21.4
+        specifier: ^3.22.5
+        version: 3.22.5
       expo:
         specifier: ~58.1.0
         version: 58.1.0(@babel/core@7.29.7(supports-color@8.1.1))(@expo/dom-webview@58.0.2)(@expo/metro-runtime@58.0.17)(expo-router@58.0.33)(react-dom@19.3.0(react@19.3.0))(react-native-web@0.21.4(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react-native-worklets@0.13.0(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.3)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)(typescript@6.0.3)
@@ -192,7 +192,7 @@ importers:
         specifier: 0.31.0-3
         version: 0.31.0-3
       xstate:
-        specifier: ^6.0.0-alpha.20
+        specifier: 6.0.0-alpha.20
         version: 6.0.0-alpha.20
       zrender:
         specifier: 6.1.0
@@ -4202,16 +4202,18 @@ packages:
       xstate:
         optional: true
 
-  '@xstate/store-react@2.0.0':
-    resolution: {integrity: sha512-i8rXkUHfZqHUijgA/IORXDESAuHwO939jHIsEtf3nitJkOy1AcZ73DMaAlLqH03nVS082PJkUZFRAu5nwb9Fxg==}
+  '@xstate/store-react@2.1.0':
+    resolution: {integrity: sha512-pKuPpgSvWF7BWJ6U2/sJC5/CpmcDQ9W8sQgZr/kgZ6zpjmTCoqvfStN/Q99wWnAcx2aDUZMf08aCMyZI7GmQHQ==}
     peerDependencies:
       react: ^18.0.0 || ^19.0.0
 
-  '@xstate/store@4.1.0':
-    resolution: {integrity: sha512-r6wDC2Tk1VIe99gVb8VgmV3ZoIMfFpJ0HK8hVYDUIPfCQqfYbsz7vscakE9NWWb/oVpvXNNMH35ioITTplCTDw==}
-
-  '@xstate/store@4.2.1':
-    resolution: {integrity: sha512-dX7g9bYFOK/YvyFJVCsdHk3o/g1eC+eJcX8mHPWmitAXH6O58xSk1V91lUj67/cn27c2+uMKl98N7nRz+IyHoA==}
+  '@xstate/store@4.3.0':
+    resolution: {integrity: sha512-Zoe4h8aqsSZLV8KRmwdpfYbfkmHrfZZunKLAB09xz5LwfPQRKyZhDBnQiTaXV3nKe0defaDg+L2N0XHcsa60AQ==}
+    peerDependencies:
+      xstate: ^5.0.0
+    peerDependenciesMeta:
+      xstate:
+        optional: true
 
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
@@ -5112,8 +5114,8 @@ packages:
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
 
-  effect@3.21.4:
-    resolution: {integrity: sha512-B89v/xSgPbl1J2Ai2u18jxq3odpFauU1rC6/eSs4FeNHi72kwKdJp12VGigvRV2lK+kRnx+OOz41XV8guZd4gQ==}
+  effect@3.22.5:
+    resolution: {integrity: sha512-AdIU4llI19BzhJ4xUBZix7kS8oiYSlCsJ61j3UM3UyJw9ecDrsrrweDFm/Ku1nHbJWMLoynK+1Me4it3Zkmjpw==}
 
   ejs@3.1.10:
     resolution: {integrity: sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA==}
@@ -13172,14 +13174,16 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
 
-  '@xstate/store-react@2.0.0(react@19.3.0)':
+  '@xstate/store-react@2.1.0(react@19.3.0)(xstate@6.0.0-alpha.20)':
     dependencies:
-      '@xstate/store': 4.2.1
+      '@xstate/store': 4.3.0(xstate@6.0.0-alpha.20)
       react: 19.3.0
+    transitivePeerDependencies:
+      - xstate
 
-  '@xstate/store@4.1.0': {}
-
-  '@xstate/store@4.2.1': {}
+  '@xstate/store@4.3.0(xstate@6.0.0-alpha.20)':
+    optionalDependencies:
+      xstate: 6.0.0-alpha.20
 
   abort-controller@3.0.0:
     dependencies:
@@ -14231,7 +14235,7 @@ snapshots:
 
   ee-first@1.1.1: {}
 
-  effect@3.21.4:
+  effect@3.22.5:
     dependencies:
       '@standard-schema/spec': 1.1.0
       fast-check: 3.23.2
