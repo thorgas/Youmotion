@@ -1,5 +1,5 @@
 import * as Schema from 'effect/Schema';
-import { setup } from 'xstate';
+import { setup, type ActorRefFrom } from 'xstate';
 
 import {
   FEEDBACK_EVENTS,
@@ -170,3 +170,5 @@ export const feedbackMachine = setup({
     },
   },
 });
+
+export type FeedbackActor = ActorRefFrom<typeof feedbackMachine>;
