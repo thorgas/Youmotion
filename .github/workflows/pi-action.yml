@@ -33,7 +33,7 @@ on:
         default: ''
         type: string
       modelProvider:
-        description: Optional model provider override (opencode, openai, anthropic, cloudflare, ollama); empty uses repo variable
+        description: Optional model provider override (opencode, opencode-go, openai, anthropic, cloudflare, ollama); empty uses repo variable
         required: false
         default: ''
         type: string
@@ -82,7 +82,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 1cf1515eac4b326a964edadfbcae00a10b226bde
+          ref: 4a52bc22a67ea16d09735dd077280c06fc70411b
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -158,7 +158,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 1cf1515eac4b326a964edadfbcae00a10b226bde
+          ref: 4a52bc22a67ea16d09735dd077280c06fc70411b
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -292,7 +292,7 @@ jobs:
           umask 077
           case "${PI_ACTION_MODEL_PROVIDER:-ollama}" in
             ollama) model_api_key='' ;;
-            opencode) model_api_key="${OPENCODE_API_KEY:-}" ;;
+            opencode|opencode-go) model_api_key="${OPENCODE_API_KEY:-}" ;;
             openai) model_api_key="${OPENAI_API_KEY:-}" ;;
             anthropic) model_api_key="${ANTHROPIC_API_KEY:-}" ;;
             cloudflare) model_api_key="${CLOUDFLARE_API_TOKEN:-}" ;;
