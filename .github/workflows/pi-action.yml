@@ -32,6 +32,26 @@ on:
         required: false
         default: ''
         type: string
+      modelProvider:
+        description: Optional model provider override (opencode, openai, anthropic, cloudflare, ollama); empty uses repo variable
+        required: false
+        default: ''
+        type: string
+      modelId:
+        description: Optional model ID override (e.g. big-pickle, gpt-5.4-mini); empty uses repo variable
+        required: false
+        default: ''
+        type: string
+      modelApi:
+        description: Optional model API override (openai-completions, openai-responses, anthropic-messages); empty uses repo variable
+        required: false
+        default: ''
+        type: string
+      modelContextWindow:
+        description: Optional model context window override; empty uses repo variable
+        required: false
+        default: ''
+        type: string
 permissions: {}
 concurrency:
   group: pi-action-${{ github.repository }}
@@ -62,7 +82,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 3a40b9a68b8749d7351900f8375b422009bb56ec
+          ref: 1cf1515eac4b326a964edadfbcae00a10b226bde
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -113,11 +133,11 @@ jobs:
       PI_ACTION_CLEANUP_RESERVE_MS: ${{ needs.runner-environment.outputs.cleanup-reserve-ms }}
       PI_ACTION_RUNNER_ENVIRONMENT_HASH: ${{ needs.runner-environment.outputs.configuration-hash }}
       PI_ACTION_BROWSER_PROOF: ${{ github.event_name == 'workflow_dispatch' && inputs.browserProof == true && github.actor == github.repository_owner }}
-      PI_ACTION_MODEL_PROVIDER: ${{ vars.PI_ACTION_MODEL_PROVIDER || 'ollama' }}
-      PI_ACTION_MODEL_ID: ${{ vars.PI_ACTION_MODEL_ID }}
+      PI_ACTION_MODEL_PROVIDER: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelProvider) || vars.PI_ACTION_MODEL_PROVIDER || 'ollama' }}
+      PI_ACTION_MODEL_ID: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelId) || vars.PI_ACTION_MODEL_ID }}
       PI_ACTION_MODEL_BASE_URL: ${{ vars.PI_ACTION_MODEL_BASE_URL }}
-      PI_ACTION_MODEL_API: ${{ vars.PI_ACTION_MODEL_API }}
-      PI_ACTION_MODEL_CONTEXT_WINDOW: ${{ vars.PI_ACTION_MODEL_CONTEXT_WINDOW }}
+      PI_ACTION_MODEL_API: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelApi) || vars.PI_ACTION_MODEL_API }}
+      PI_ACTION_MODEL_CONTEXT_WINDOW: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelContextWindow) || vars.PI_ACTION_MODEL_CONTEXT_WINDOW }}
     defaults:
       run:
         shell: bash
@@ -138,7 +158,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 3a40b9a68b8749d7351900f8375b422009bb56ec
+          ref: 1cf1515eac4b326a964edadfbcae00a10b226bde
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
