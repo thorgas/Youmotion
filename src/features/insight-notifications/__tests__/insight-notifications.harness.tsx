@@ -30,7 +30,7 @@ async function captureEvidence(name: string) {
   if (!screenshot) throw new Error('Insight screenshot is required.');
   const file = new File(Paths.cache, `insight-notification-${name}.png`);
   file.create({ overwrite: true });
-  file.write(screenshot.data);
+  file.writeSync(screenshot.data);
   console.log(`INSIGHT_EVIDENCE ${file.uri}`);
 }
 

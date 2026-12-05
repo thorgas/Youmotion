@@ -4,7 +4,7 @@ import type {
   ActorRefFrom,
   InspectionEvent,
   Snapshot,
-  StateFrom,
+  SnapshotFrom,
 } from 'xstate';
 
 import {
@@ -19,7 +19,7 @@ import { appNavigationMachine } from './app-navigation.composition';
 import { bindReminderNotificationActor } from '@/features/reminders/infrastructure/reminder-notification.bridge';
 
 type AppNavigationActor = ActorRefFrom<typeof appNavigationMachine>;
-type AppNavigationSnapshot = StateFrom<typeof appNavigationMachine>;
+type AppNavigationSnapshot = SnapshotFrom<typeof appNavigationMachine>;
 type AppRoute = typeof APP_ROUTES[keyof typeof APP_ROUTES];
 type AppNavigationTransition = Extract<
   InspectionEvent,
