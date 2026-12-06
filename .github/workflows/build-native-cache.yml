@@ -62,6 +62,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpulse0
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          sudo chown -R "$USER" "$ANDROID_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
           printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
@@ -118,6 +119,13 @@ jobs:
           path: ${{ runner.temp }}/cache-build/cache-receipt.json
           if-no-files-found: error
           retention-days: 3
+      - name: Print bounded Android build failure diagnostics
+        if: failure() && inputs.platform == 'android'
+        run: |
+          df -h "$RUNNER_TEMP" || true
+          free -m || true
+          log=$(find "$RUNNER_TEMP/cache-build" -name 'build.log' 2>/dev/null | head -n 1 || true)
+          if [ -n "$log" ] && [ -f "$log" ]; then tail -n 80 "$log"; fi
       - name: Stop only the prepared simulator and dispose private bootstrap files
         if: always()
         run: |
