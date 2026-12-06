@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 8616d6592c6698ffa410f061f68a6fe0276d970f
+          ref: fb45e80beae6bd65948b5ab3da4029680dcec3e8
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 8616d6592c6698ffa410f061f68a6fe0276d970f
+          ref: fb45e80beae6bd65948b5ab3da4029680dcec3e8
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -428,6 +428,29 @@ jobs:
         with:
           path: ${{ env.PI_ACTION_NATIVE_CACHE_ROOT }}
           key: ${{ steps.native-cache-export.outputs.key }}
+      - name: Print bounded Android crash diagnostics on failure
+        if: failure() && inputs.platform == 'android'
+        run: |
+          set -euo pipefail
+          umask 077
+          if test -f "$PI_ACTION_RUN_ROOT/android-emulator.json"; then
+            node --input-type=module -e '
+              import { readFileSync } from "node:fs";
+              import { execFileSync } from "node:child_process";
+              const owned = JSON.parse(readFileSync(`${process.env.PI_ACTION_RUN_ROOT}/android-emulator.json`, "utf8"));
+              const dump = (label, args) => {
+                try {
+                  const out = execFileSync(owned.adbPath, ["-s", owned.serial, ...args], { encoding: "utf8", timeout: 10000, maxBuffer: 262144 });
+                  const lines = out.trim().split("\n").slice(-80);
+                  console.log(`=== ${label} ===\n${lines.join("\n")}`);
+                } catch (e) {
+                  console.log(`=== ${label} (exit ${e.status ?? "err"}) ===\n${String(e.stdout ?? "").slice(-2000)}`);
+                }
+              };
+              dump("logcat crash", ["logcat", "-d", "-b", "crash"]);
+              dump("logcat errors", ["logcat", "-d", "-s", "AndroidRuntime:E", "ReactNativeJS:E", "Expo:E", "ActivityManager:W", "libc:F", "DEBUG:F"]);
+            '
+          fi
       - name: Stop the session-owned Android emulator
         if: always() && inputs.platform == 'android'
         run: |
