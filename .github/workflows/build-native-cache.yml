@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: aa9eb62d3619495e7d128e688fced8418509ed48
+          ref: 2fe9b125c9dab9986d6e3ea3fab48e6a4377c6f9
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           persist-credentials: false
           path: pi-action-harness
@@ -125,6 +125,7 @@ jobs:
         run: |
           df -h "$RUNNER_TEMP" || true
           free -m || true
+          find "$RUNNER_TEMP/cache-build/target/android" "$RUNNER_TEMP/cache-build/target/node_modules" -maxdepth 6 -type d \( -name build -o -name .cxx -o -name .gradle -o -name .kotlin \) 2>/dev/null | head -n 40 || true
           log=$(find "$RUNNER_TEMP/cache-build" -name 'build.log' 2>/dev/null | head -n 1 || true)
           if [ -n "$log" ] && [ -f "$log" ]; then tail -n 80 "$log"; fi
       - name: Stop only the prepared simulator and dispose private bootstrap files
