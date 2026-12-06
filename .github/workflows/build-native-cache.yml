@@ -1,7 +1,13 @@
-name: pi-action build reviewed iOS cache
+name: pi-action build reviewed native cache
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: Native platform from the reviewed profile
+        type: choice
+        options: [ios, android]
+        default: ios
+        required: true
       issueNumber:
         description: Open owner issue used for read-only source admission
         required: true
@@ -14,12 +20,14 @@ concurrency:
 jobs:
   cache:
     if: github.repository == 'thorgas/Youmotion' && github.actor == github.repository_owner && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: macos-26
+    runs-on: ${{ inputs.platform == 'android' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 90
     permissions:
       contents: read
       issues: read
       pull-requests: read
+    env:
+      PI_ACTION_PLATFORM: ${{ inputs.platform || 'ios' }}
     defaults:
       run:
         shell: bash
@@ -28,29 +36,72 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 3a40b9a68b8749d7351900f8375b422009bb56ec
+          ref: a256d37f659833f116513f245caf07932aaf41ca
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           persist-credentials: false
           path: pi-action-harness
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: 24.21.0
-          architecture: arm64
+          architecture: ${{ inputs.platform == 'android' && 'x64' || 'arm64' }}
       - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
         with:
           version: 11.21.0
           run_install: false
       - run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
+      - name: Prepare minimal Android SDK and KVM
+        if: inputs.platform == 'android'
+        id: android-sdk
+        run: |
+          set -euo pipefail
+          umask 077
+          test -c /dev/kvm
+          sudo chown "$USER" /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 8388608
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          sdkmanager 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
+          printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_ENV"
+          version=$(emulator -version | head -1 | sha256sum | cut -d' ' -f1)
+          printf 'key=android-clean-api35-x86_64-google_apis-%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Restore clean Android baseline only
+        if: inputs.platform == 'android'
+        id: android-baseline
+        uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ~/.android/avd
+          key: ${{ steps.android-sdk.outputs.key }}
+      - name: Create a clean Android baseline before target code
+        if: inputs.platform == 'android' && steps.android-baseline.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          node --input-type=module -e 'import * as Effect from "effect/Effect";import {prepareAndroidSessionDevice} from "./apps/cli/src/session-android.mjs";await Effect.runPromise(prepareAndroidSessionDevice({settings:{snapshotMode:"create-baseline"},root:process.env.RUNNER_TEMP,searchPath:process.env.PATH,baseline:true}));'
+      - name: Save only the clean Android baseline
+        if: inputs.platform == 'android' && steps.android-baseline.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ~/.android/avd
+          key: ${{ steps.android-sdk.outputs.key }}
+      - name: Select clean Android snapshot policy
+        if: inputs.platform == 'android'
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'PI_ACTION_ANDROID_SNAPSHOT_MODE=load-readonly\n' >> "$GITHUB_ENV"
       - name: Build cold seed and independently import it without starting Pi
         id: build
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          REVIEWED_PROFILE_JSON: ${{ vars.PI_ACTION_PROFILE_JSON }}
+          REVIEWED_PROFILE_JSON: ${{ (inputs.platform == 'android' && vars.PI_ACTION_ANDROID_PROFILE_JSON) || vars.PI_ACTION_PROFILE_JSON }}
           NODE_NO_WARNINGS: '1'
         run: |
           set -euo pipefail
           umask 077
-          node --input-type=module -e 'import{writeFileSync}from"node:fs";const p=JSON.parse(process.env.REVIEWED_PROFILE_JSON);p.preparation.expoDevClientInfoPlist="ios/Youmotion/Info.plist";writeFileSync(process.argv[1],JSON.stringify(p),{mode:0o600,flag:"wx"})' "$RUNNER_TEMP/cache-profile.json"
+          node --input-type=module -e 'import{writeFileSync}from"node:fs";const p=JSON.parse(process.env.REVIEWED_PROFILE_JSON);if(process.env.PI_ACTION_PLATFORM==="android")p.android={...p.android,snapshotMode:process.env.PI_ACTION_ANDROID_SNAPSHOT_MODE};if(process.env.PI_ACTION_PLATFORM!=="android")p.preparation.expoDevClientInfoPlist="ios/Youmotion/Info.plist";writeFileSync(process.argv[1],JSON.stringify(p),{mode:0o600,flag:"wx"})' "$RUNNER_TEMP/cache-profile.json"
           unset REVIEWED_PROFILE_JSON
           export PI_ACTION_DEADLINE=$(node --input-type=module -e 'import{nativeCacheBuildVocabulary as v}from"./packages/protocol/src/constants.ts";process.stdout.write(String(Date.now()+v.jobMs))')
           node tooling/github-actions/build-native-cache.mjs "$RUNNER_TEMP/cache-build" "$RUNNER_TEMP/pi-action-native-cache" "$RUNNER_TEMP/cache-profile.json"
@@ -71,8 +122,7 @@ jobs:
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/cache-build"
-          if test -f "$root/session-config.json"; then
-            device=$(node --input-type=module -e 'import{readFileSync}from"node:fs";const c=JSON.parse(readFileSync(process.argv[1],"utf8"));if(!/^[A-F0-9-]{36}$/.test(c.native.deviceId))process.exit(1);process.stdout.write(c.native.deviceId)' "$root/session-config.json")
-            xcrun simctl shutdown "$device"
+          if test -f "$root/session-config.json" || test -f "$root/android-emulator.json"; then
+            node tooling/github-actions/stop-session-device.mjs "$root/session-config.json"
           fi
           rm -f "$root/read-token.txt" "$root/viewer-secret.txt" "$RUNNER_TEMP/cache-profile.json"
