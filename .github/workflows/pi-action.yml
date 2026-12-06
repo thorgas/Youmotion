@@ -281,7 +281,11 @@ jobs:
       - name: Verify activity watchdog and redaction contract
         run: |
           pnpm exec vitest run tests/observability/activity.test.ts tests/pi/budgeted-models.test.ts tests/runner/native-process-timeout.test.ts
-          node --test --test-concurrency=1 tests/cli/model-pull.test.mjs tests/cli/model-create.test.mjs tests/native-preview/published-frames.test.mjs tests/cli/session-prepare.test.mjs tests/cli/session-command.test.mjs tests/cli/session-preview.test.mjs
+          if [ "${PI_ACTION_PLATFORM:-ios}" = android ]; then
+            node --test --test-concurrency=1 tests/cli/model-pull.test.mjs tests/cli/model-create.test.mjs tests/native-preview/published-frames.test.mjs tests/cli/session-android.test.mjs tests/cli/session-remote-cache.test.mjs tests/cli/session-command.test.mjs tests/cli/session-preview.test.mjs
+          else
+            node --test --test-concurrency=1 tests/cli/model-pull.test.mjs tests/cli/model-create.test.mjs tests/native-preview/published-frames.test.mjs tests/cli/session-prepare.test.mjs tests/cli/session-command.test.mjs tests/cli/session-preview.test.mjs
+          fi
       - name: Materialize the reviewed public profile
         if: ${{ !env.ACT }}
         env:
