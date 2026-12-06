@@ -311,7 +311,7 @@ jobs:
           set -euo pipefail
           printf 'PI_ACTION_STAGE=tools\n' >> "$GITHUB_ENV"
           if [ "${PI_ACTION_PLATFORM:-ios}" = android ]; then
-            bash tooling/github-actions/android-tools.sh
+            bash "$GITHUB_WORKSPACE/pi-action-harness/tooling/github-actions/android-tools.sh"
             exit 0
           fi
           tools="$PI_ACTION_RUN_ROOT/tools"
