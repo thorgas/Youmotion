@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 2fe9b125c9dab9986d6e3ea3fab48e6a4377c6f9
+          ref: 41ffc6a498a7a238b7fefcb88f99e01596897d7c
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 2fe9b125c9dab9986d6e3ea3fab48e6a4377c6f9
+          ref: 41ffc6a498a7a238b7fefcb88f99e01596897d7c
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -333,6 +333,7 @@ jobs:
         if: ${{ !env.ACT }}
         working-directory: ${{ runner.temp }}
         env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           READ_TOKEN: ${{ github.token }}
           PUBLICATION_AUTH: ${{ vars.PI_ACTION_PUBLICATION_AUTH || 'app' }}
           APP_ID: ${{ vars.PI_ACTION_APP_ID }}
@@ -352,6 +353,11 @@ jobs:
           test -n "$VIEWER_SECRET"
           [[ "$CHECKPOINT_KEY" =~ ^[a-f0-9]{64}$ ]]
           umask 077
+          if [ -n "${EXPO_TOKEN:-}" ]; then
+            printf '%s' "$EXPO_TOKEN" > "$PI_ACTION_RUN_ROOT/remote-cache-token.txt"
+            printf 'PI_ACTION_REMOTE_CACHE_TOKEN_FILE=%s/remote-cache-token.txt\n' "$PI_ACTION_RUN_ROOT" >> "$GITHUB_ENV"
+          fi
+          unset EXPO_TOKEN
           case "${PI_ACTION_MODEL_PROVIDER:-ollama}" in
             ollama) model_api_key='' ;;
             opencode|opencode-go) model_api_key="${OPENCODE_API_KEY:-}" ;;
@@ -399,6 +405,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
+          rm -f "${PI_ACTION_RUN_ROOT:-$RUNNER_TEMP}/remote-cache-token.txt"
           harness="$GITHUB_WORKSPACE/pi-action-harness"
           if [ -n "${PI_ACTION_RUN_ROOT:-}" ] && [ -d "$PI_ACTION_RUN_ROOT" ] && [ -f "$harness/tooling/github-actions/runtime-credentials.mjs" ]; then
             node "$harness/tooling/github-actions/runtime-credentials.mjs" "$PI_ACTION_RUN_ROOT"
