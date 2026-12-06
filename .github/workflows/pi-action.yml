@@ -193,13 +193,14 @@ jobs:
           sudo chown "$USER" /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           test "$(df -Pk "$RUNNER_TEMP" | awk 'NR==2 {print $4}')" -ge 8388608
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libpulse0
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
           sdkmanager 'platform-tools' 'emulator' 'platforms;android-35' 'build-tools;35.0.0' 'system-images;android-35;google_apis;x86_64'
           printf '%s\n' "$ANDROID_HOME/platform-tools" "$ANDROID_HOME/emulator" "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           printf 'ANDROID_HOME=%s\nANDROID_SDK_ROOT=%s\n' "$ANDROID_HOME" "$ANDROID_HOME" >> "$GITHUB_ENV"
-          version=$(emulator -version | head -1 | sha256sum | cut -d' ' -f1)
+          version=$(emulator -version | sed -n '1p' | sha256sum | cut -d' ' -f1)
           printf 'key=android-clean-api35-x86_64-google_apis-%s\n' "$version" >> "$GITHUB_OUTPUT"
       - name: Restore clean Android baseline only
         if: inputs.platform == 'android'
