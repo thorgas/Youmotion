@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 1f04a954ab912fa156eac859d48e49a327c46dd6
+          ref: c57037dafa4ef272455e893034ddf01b7209e72b
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 1f04a954ab912fa156eac859d48e49a327c46dd6
+          ref: c57037dafa4ef272455e893034ddf01b7209e72b
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -458,6 +458,9 @@ jobs:
                   const dir = `${runRoot}/${entry}/input`;
                   if (existsSync(`${dir}/android-startup-nodes.json`)) {
                     console.log(`=== android startup nodes ===\n${readFileSync(`${dir}/android-startup-nodes.json`, "utf8")}`);
+                  }
+                  if (existsSync(`${dir}/android-press-debug.jsonl`)) {
+                    console.log(`=== android press debug ===\n${readFileSync(`${dir}/android-press-debug.jsonl`, "utf8")}`);
                   }
                   if (!copied && existsSync(`${dir}/android-startup-screen.png`)) {
                     copyFileSync(`${dir}/android-startup-screen.png`, `${runRoot}/android-emulator-screen.png`);
