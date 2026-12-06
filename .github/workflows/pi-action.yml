@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 322b2afeaf953dcae3a9f2ab53d8587cd6eeeb9b
+          ref: 91107662f290aeaba3c1568ca8bd53432141aad3
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 322b2afeaf953dcae3a9f2ab53d8587cd6eeeb9b
+          ref: 91107662f290aeaba3c1568ca8bd53432141aad3
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
