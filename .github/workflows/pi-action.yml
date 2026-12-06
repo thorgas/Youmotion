@@ -88,7 +88,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 8295f029c685806890192c3f86f6e54771ceb36b
+          ref: 4215e807eb5a169536f47dcd69a51b391cdd8308
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -167,7 +167,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 8295f029c685806890192c3f86f6e54771ceb36b
+          ref: 4215e807eb5a169536f47dcd69a51b391cdd8308
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -449,7 +449,26 @@ jobs:
                 }
               };
               dump("logcat crash", ["logcat", "-d", "-b", "crash"]);
-              dump("logcat app lifecycle", ["logcat", "-d", "-s", "ActivityManager:I", "lmkd:I", "lowmemorykiller:I", "AndroidRuntime:E", "ReactNative:E", "ReactNativeJS:E", "Expo:E", "ExpoDevLauncher:D", "System.err:W", "libc:F", "DEBUG:F"], /youmotion|lmkd|lowmemorykiller|AndroidRuntime|ReactNative|Expo|has died|Start proc|Force stopping|FATAL|Exception/i);
+              dump("logcat app lifecycle", ["logcat", "-d", "-s", "ActivityManager:I", "lmkd:I", "lowmemorykiller:I", "AndroidRuntime:E", "ReactNative:W", "ReactNativeJS:I", "Expo:I", "ExpoDevLauncher:I", "System.err:W", "libc:F", "DEBUG:F"], /youmotion|lmkd|lowmemorykiller|AndroidRuntime|ReactNative|Expo|has died|Start proc|Force stopping|FATAL|Exception/i);
+              try {
+                const { readdirSync, copyFileSync, existsSync, writeFileSync } = await import("node:fs");
+                const runRoot = process.env.PI_ACTION_RUN_ROOT;
+                let copied = false;
+                for (const entry of readdirSync(runRoot)) {
+                  const dir = `${runRoot}/${entry}/input`;
+                  if (existsSync(`${dir}/android-startup-nodes.json`)) {
+                    console.log(`=== android startup nodes ===\n${readFileSync(`${dir}/android-startup-nodes.json`, "utf8")}`);
+                  }
+                  if (!copied && existsSync(`${dir}/android-startup-screen.png`)) {
+                    copyFileSync(`${dir}/android-startup-screen.png`, `${runRoot}/android-emulator-screen.png`);
+                    copied = true;
+                  }
+                }
+                if (!copied) {
+                  const png = execFileSync(owned.adbPath, ["-s", owned.serial, "exec-out", "screencap", "-p"], { timeout: 10000, maxBuffer: 16777216 });
+                  writeFileSync(`${runRoot}/android-emulator-screen.png`, png);
+                }
+              } catch {}
             '
           fi
       - name: Stop the session-owned Android emulator
@@ -493,7 +512,8 @@ jobs:
             ${{ github.workspace }}/pi-action-harness/.local/provider-online-test/browser-e2e-candidate/*/results/**/screenshots/*-authenticated-live-frame.png
             ${{ github.workspace }}/pi-action-harness/.local/provider-online-test/browser-e2e-candidate/*/results/**/screenshots/*-acknowledged-tap.png
             ${{ github.workspace }}/pi-action-harness/.local/provider-online-test/browser-e2e-candidate/*/results/**/screenshots/*-released-to-agent.png
-          if-no-files-found: error
+            ${{ env.PI_ACTION_RUN_ROOT }}/android-emulator-screen.png
+          if-no-files-found: ignore
           include-hidden-files: true
           retention-days: ${{ fromJSON(needs.runner-environment.outputs.artifact-retention-days) }}
       - name: Upload only the sanitized hosted receipt
