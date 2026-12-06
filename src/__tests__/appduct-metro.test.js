@@ -1,10 +1,12 @@
 const mockWrapAppduct = jest.fn((config) => config);
 const mockResolveRozenite = jest.fn();
+const mockUpstreamPolyfills = jest.fn(() => ['/polyfills/error-guard.js']);
 
 jest.mock('expo/metro-config', () => ({
   getDefaultConfig: () => ({
     transformer: { assetRegistryPath: '@react-native/assets-registry/registry' },
     resolver: {},
+    serializer: { getPolyfills: (...args) => mockUpstreamPolyfills(...args) },
   }),
 }));
 jest.mock('react-native-grab/metro', () => ({ withReactNativeGrab: (config) => config }));
@@ -41,5 +43,13 @@ describe('Appduct Metro composition', () => {
     expect(mockResolveRozenite).toHaveBeenCalledTimes(1);
     expect(config.transformer.assetRegistryPath).toBe('@react-native/assets-registry/registry');
     expect(mockWrapAppduct).toHaveBeenCalledWith(config, { include: included });
+  });
+
+  it('adds the Expo ReadableStream polyfill once to every Metro bundle', async () => {
+    const config = await loadConfig();
+    const streams = require.resolve('expo/virtual/streams.js');
+    expect(config.serializer.getPolyfills({ platform: 'ios' })).toEqual(['/polyfills/error-guard.js', streams]);
+    mockUpstreamPolyfills.mockReturnValueOnce(['/polyfills/error-guard.js', streams]);
+    expect(config.serializer.getPolyfills({ platform: 'ios' })).toEqual(['/polyfills/error-guard.js', streams]);
   });
 });

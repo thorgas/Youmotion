@@ -2,6 +2,7 @@ allowBuilds:
   '@fails-components/webtransport-transport-http3-quiche': true
   '@ottrelite/backend-wrapper-tracy': true
   '@ottrelite/core': true
+  '@parcel/watcher': false
   dtrace-provider: false
   esbuild: true
   node-pty: true
