@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 2fe9b125c9dab9986d6e3ea3fab48e6a4377c6f9
+          ref: 41ffc6a498a7a238b7fefcb88f99e01596897d7c
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           persist-credentials: false
           path: pi-action-harness
@@ -98,12 +98,18 @@ jobs:
       - name: Build cold seed and independently import it without starting Pi
         id: build
         env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           GITHUB_TOKEN: ${{ github.token }}
           REVIEWED_PROFILE_JSON: ${{ (inputs.platform == 'android' && vars.PI_ACTION_ANDROID_PROFILE_JSON) || vars.PI_ACTION_PROFILE_JSON }}
           NODE_NO_WARNINGS: '1'
         run: |
           set -euo pipefail
           umask 077
+          if [ -n "${EXPO_TOKEN:-}" ]; then
+            printf '%s' "$EXPO_TOKEN" > "$RUNNER_TEMP/remote-cache-token.txt"
+            export PI_ACTION_REMOTE_CACHE_TOKEN_FILE="$RUNNER_TEMP/remote-cache-token.txt"
+          fi
+          unset EXPO_TOKEN
           node --input-type=module -e 'import{writeFileSync}from"node:fs";const p=JSON.parse(process.env.REVIEWED_PROFILE_JSON);if(process.env.PI_ACTION_PLATFORM==="android")p.android={...p.android,snapshotMode:process.env.PI_ACTION_ANDROID_SNAPSHOT_MODE};if(process.env.PI_ACTION_PLATFORM!=="android")p.preparation.expoDevClientInfoPlist="ios/Youmotion/Info.plist";writeFileSync(process.argv[1],JSON.stringify(p),{mode:0o600,flag:"wx"})' "$RUNNER_TEMP/cache-profile.json"
           unset REVIEWED_PROFILE_JSON
           export PI_ACTION_DEADLINE=$(node --input-type=module -e 'import{nativeCacheBuildVocabulary as v}from"./packages/protocol/src/constants.ts";process.stdout.write(String(Date.now()+v.jobMs))')
@@ -123,6 +129,10 @@ jobs:
       - name: Print bounded Android build failure diagnostics
         if: failure() && inputs.platform == 'android'
         run: |
+          diagnostic=$(find "$RUNNER_TEMP/cache-build/seed-receipts" -mindepth 2 -maxdepth 2 -name 'input-changes.json' -type f 2>/dev/null | head -n 1 || true)
+          if [ -n "$diagnostic" ]; then
+            node --input-type=module -e 'import{open,constants}from"node:fs/promises";import*as Schema from"effect/Schema";import{NativeProducerInputChangesSchema}from"./packages/runner/src/native-build-producer.ts";import{nativeProducerVocabulary as v}from"./packages/protocol/src/constants.ts";try{const f=await open(process.argv[1],constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);try{const s=await f.stat();if(!s.isFile()||s.size>v.limits.diagnosticBytes)throw Error("Invalid input diagnostic");console.log(JSON.stringify(Schema.decodeUnknownSync(NativeProducerInputChangesSchema,{onExcessProperty:"error"})(JSON.parse(await f.readFile("utf8")))));}finally{await f.close();}}catch{console.log(JSON.stringify({stage:"native-input-changes",ready:false}));process.exitCode=1;}' "$diagnostic" || true
+          fi
           df -h "$RUNNER_TEMP" || true
           free -m || true
           find "$RUNNER_TEMP/cache-build/target/android" "$RUNNER_TEMP/cache-build/target/node_modules" -maxdepth 6 -type d \( -name build -o -name .cxx -o -name .gradle -o -name .kotlin \) 2>/dev/null | head -n 40 || true
@@ -136,4 +146,4 @@ jobs:
           if test -f "$root/session-config.json" || test -f "$root/android-emulator.json"; then
             node tooling/github-actions/stop-session-device.mjs "$root/session-config.json"
           fi
-          rm -f "$root/read-token.txt" "$root/viewer-secret.txt" "$RUNNER_TEMP/cache-profile.json"
+          rm -f "$RUNNER_TEMP/remote-cache-token.txt" "$root/remote-cache-token.txt" "$root/read-token.txt" "$root/viewer-secret.txt" "$RUNNER_TEMP/cache-profile.json"
