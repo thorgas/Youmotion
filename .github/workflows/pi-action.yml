@@ -289,14 +289,14 @@ jobs:
         run: node tooling/github-actions/hosted-setup.mjs profile
       - name: Restore the explicitly selected native cache
         id: native-cache-restore
-        if: ${{ !env.ACT && vars.PI_ACTION_NATIVE_CACHE_KEY != '' }}
+        if: ${{ !env.ACT && ((inputs.platform == 'android' && vars.PI_ACTION_ANDROID_NATIVE_CACHE_KEY != '') || (inputs.platform != 'android' && vars.PI_ACTION_NATIVE_CACHE_KEY != '')) }}
         uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: ${{ env.PI_ACTION_NATIVE_CACHE_ROOT }}
-          key: ${{ vars.PI_ACTION_NATIVE_CACHE_KEY }}
+          key: ${{ (inputs.platform == 'android' && vars.PI_ACTION_ANDROID_NATIVE_CACHE_KEY) || vars.PI_ACTION_NATIVE_CACHE_KEY }}
           fail-on-cache-miss: true
       - name: Require the exact selected native cache key
-        if: ${{ !env.ACT && vars.PI_ACTION_NATIVE_CACHE_KEY != '' }}
+        if: ${{ !env.ACT && ((inputs.platform == 'android' && vars.PI_ACTION_ANDROID_NATIVE_CACHE_KEY != '') || (inputs.platform != 'android' && vars.PI_ACTION_NATIVE_CACHE_KEY != '')) }}
         env:
           NATIVE_CACHE_EXACT_HIT: ${{ steps.native-cache-restore.outputs.cache-hit }}
         run: test "$NATIVE_CACHE_EXACT_HIT" = true
@@ -412,7 +412,7 @@ jobs:
           fi
       - name: Export verified native baseline for cache
         id: native-cache-export
-        if: ${{ always() && !env.ACT && vars.PI_ACTION_NATIVE_CACHE_KEY == '' }}
+        if: ${{ always() && !env.ACT && ((inputs.platform == 'android' && vars.PI_ACTION_ANDROID_NATIVE_CACHE_KEY == '') || (inputs.platform != 'android' && vars.PI_ACTION_NATIVE_CACHE_KEY == '')) }}
         working-directory: ${{ github.workspace }}/pi-action-harness
         run: |
           set -euo pipefail
