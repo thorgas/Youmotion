@@ -99,7 +99,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           echo "REMOTE_DEVICE_ID=$UDID" >> "$GITHUB_ENV"
 
-      - name: Expose authenticated remote device host
+      - name: Start authenticated remote device host
         working-directory: pi-action
         shell: bash
         env:
@@ -107,10 +107,41 @@ jobs:
         run: |
           DURATION_MS=$(( ${{ inputs.duration_minutes }} * 60000 ))
           IDLE_MS=$(( ${{ inputs.idle_minutes }} * 60000 ))
-          node apps/cli/src/remote-device-host-main.mjs \
+          nohup node apps/cli/src/remote-device-host-main.mjs \
             --platform "${{ inputs.platform }}" \
             --device-id "${{ env.REMOTE_DEVICE_ID }}" \
             --bundle-id "${{ inputs.bundle_id }}" \
             --duration-ms "$DURATION_MS" \
             --idle-ms "$IDLE_MS" \
-            --cloudflared "$CLOUDFLARED_PATH"
+            --cloudflared "$CLOUDFLARED_PATH" >/tmp/remote-host.log 2>&1 &
+          HOST_PID=$!
+          echo "REMOTE_HOST_PID=$HOST_PID" >> "$GITHUB_ENV"
+          for _ in $(seq 1 60); do
+            if grep -q '"RemoteDeviceHostReady"' /tmp/remote-host.log 2>/dev/null; then
+              grep '"RemoteDeviceHostReady"' /tmp/remote-host.log | head -n 1 > /tmp/remote-device-ready.json
+              cat /tmp/remote-device-ready.json
+              exit 0
+            fi
+            if ! kill -0 "$HOST_PID" 2>/dev/null; then
+              cat /tmp/remote-host.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/remote-host.log
+          exit 1
+
+      - name: Publish remote device endpoint artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pi-remote-device-${{ inputs.platform }}-${{ github.run_id }}
+          path: /tmp/remote-device-ready.json
+          retention-days: 1
+
+      - name: Hold remote device lease until closed or expired
+        shell: bash
+        run: |
+          while kill -0 "$REMOTE_HOST_PID" 2>/dev/null; do
+            sleep 2
+          done
+          cat /tmp/remote-host.log
