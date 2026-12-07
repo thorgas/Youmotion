@@ -1,0 +1,112 @@
+name: Pi Remote Device (BYO-Agent)
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target mobile platform (android or ios)
+        required: true
+        type: choice
+        options:
+          - android
+          - ios
+        default: android
+      bundle_id:
+        description: Application bundle ID or Android package ID
+        required: false
+        type: string
+        default: com.youmotion.mobile
+      duration_minutes:
+        description: Maximum lease duration in minutes
+        required: false
+        type: number
+        default: 30
+      idle_minutes:
+        description: Idle auto-shutdown timeout in minutes
+        required: false
+        type: number
+        default: 15
+
+jobs:
+  remote-device:
+    runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    steps:
+      - name: Checkout pi-action
+        uses: actions/checkout@v4
+        with:
+          repository: thorgas/pi-action
+          ref: 6f7f346afb7291f84e853d6b82501ac6e66899ce
+          path: pi-action
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.21.0"
+
+      - name: Install pi-action dependencies
+        working-directory: pi-action
+        run: corepack enable && pnpm install --frozen-lockfile
+
+      - name: Install cloudflared
+        shell: bash
+        run: |
+          if ! command -v cloudflared >/dev/null 2>&1; then
+            if [ "${{ inputs.platform }}" = "ios" ]; then
+              brew install cloudflared
+            else
+              sudo curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o /usr/local/bin/cloudflared
+              sudo chmod +x /usr/local/bin/cloudflared
+            fi
+          fi
+          echo "CLOUDFLARED_PATH=$(command -v cloudflared)" >> "$GITHUB_ENV"
+
+      - name: Boot Android Emulator
+        if: inputs.platform == 'android'
+        shell: bash
+        run: |
+          source pi-action/tooling/github-actions/android-tools.sh
+          echo "no" | avdmanager create avd --force --name pi-remote-avd --package "system-images;android-35;google_apis;x86_64"
+          nohup emulator -avd pi-remote-avd -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &
+          adb wait-for-device
+          for _ in $(seq 1 120); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              break
+            fi
+            sleep 2
+          done
+          SERIAL="$(adb devices | awk '/^emulator-[0-9]+\tdevice$/ {print $1; exit}')"
+          test -n "$SERIAL"
+          echo "REMOTE_DEVICE_ID=$SERIAL" >> "$GITHUB_ENV"
+
+      - name: Boot iOS Simulator
+        if: inputs.platform == 'ios'
+        shell: bash
+        run: |
+          UDID="$(xcrun simctl list devices available -j | node -e '
+            const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            for (const devices of Object.values(data.devices)) {
+              const iphone = devices.find((d) => d.isAvailable && d.name.includes("iPhone"));
+              if (iphone) { console.log(iphone.udid); process.exit(0); }
+            }
+            process.exit(1);
+          ')"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          echo "REMOTE_DEVICE_ID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Expose authenticated remote device host
+        working-directory: pi-action
+        shell: bash
+        env:
+          PI_REMOTE_DEVICE_SECRET: ${{ secrets.PI_REMOTE_DEVICE_SECRET }}
+        run: |
+          DURATION_MS=$(( ${{ inputs.duration_minutes }} * 60000 ))
+          IDLE_MS=$(( ${{ inputs.idle_minutes }} * 60000 ))
+          node apps/cli/src/remote-device-host-main.mjs \
+            --platform "${{ inputs.platform }}" \
+            --device-id "${{ env.REMOTE_DEVICE_ID }}" \
+            --bundle-id "${{ inputs.bundle_id }}" \
+            --duration-ms "$DURATION_MS" \
+            --idle-ms "$IDLE_MS" \
+            --cloudflared "$CLOUDFLARED_PATH"
