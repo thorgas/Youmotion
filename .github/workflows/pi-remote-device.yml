@@ -47,7 +47,7 @@ jobs:
 
       - name: Install pi-action dependencies
         working-directory: pi-action
-        run: corepack enable && pnpm install --frozen-lockfile
+        run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Install cloudflared
         shell: bash
