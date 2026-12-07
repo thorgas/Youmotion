@@ -37,6 +37,7 @@ jobs:
         with:
           repository: thorgas/pi-action
           ref: 6f7f346afb7291f84e853d6b82501ac6e66899ce
+          token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
       - name: Setup Node.js
