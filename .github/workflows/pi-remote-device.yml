@@ -36,7 +36,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: thorgas/pi-action
-          ref: 6f7f346afb7291f84e853d6b82501ac6e66899ce
+          ref: 3b092d626536bc983ece97c92a8ee77857932c0e
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
@@ -71,9 +71,14 @@ jobs:
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null
           echo "no" | avdmanager create avd --force --name pi-remote-avd --package "system-images;android-35;google_apis;x86_64"
-          nohup emulator -avd pi-remote-avd -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &
-          adb wait-for-device
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
+          nohup emulator -avd pi-remote-avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &
+          EMU_PID=$!
           for _ in $(seq 1 120); do
+            if ! kill -0 "$EMU_PID" 2>/dev/null; then
+              cat /tmp/emulator.log
+              exit 1
+            fi
             if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
               break
             fi
