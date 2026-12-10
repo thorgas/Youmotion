@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: thorgas/pi-action
-          ref: 22d07c62e4770b8d1941d057405c2bff89559743
+          ref: 427eeff4c0b396dc13de1ab120fb8a96b72f77b0
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
@@ -174,7 +174,8 @@ jobs:
             --bundle-id "${{ inputs.bundle_id }}" \
             --duration-ms "$DURATION_MS" \
             --idle-ms "$IDLE_MS" \
-            --cloudflared "$CLOUDFLARED_PATH" >/tmp/remote-host.log 2>&1 &
+            --cloudflared "$CLOUDFLARED_PATH" \
+            --launch-url "${REMOTE_DEVICE_LAUNCH_URL:-}" >/tmp/remote-host.log 2>&1 &
           HOST_PID=$!
           echo "REMOTE_HOST_PID=$HOST_PID" >> "$GITHUB_ENV"
           for _ in $(seq 1 240); do
@@ -206,3 +207,7 @@ jobs:
             sleep 2
           done
           cat /tmp/remote-host.log
+          if [ -f "$RUNNER_TEMP/remote-device-metro.log" ]; then
+            echo "--- Metro log tail ---"
+            tail -n 60 "$RUNNER_TEMP/remote-device-metro.log"
+          fi
