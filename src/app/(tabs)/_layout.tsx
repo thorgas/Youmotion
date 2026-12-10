@@ -1,5 +1,7 @@
 import * as Haptics from 'expo-haptics';
+import { GlassView } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
+import { Platform, StyleSheet } from 'react-native';
 import assert from '@/assert';
 
 import { APP_TYPE, NAVIGATION_EVENTS, NAVIGATION_STATES } from '@/constants';
@@ -17,6 +19,16 @@ import {
   SettingsTabIcon,
   TodayTabIcon,
 } from '@/navigation/tab-bar-icon';
+
+const _glassEffectAvailable = Platform.OS === 'ios' && Number(Platform.Version) >= 26;
+const _tabBarBackground = () => (
+  _glassEffectAvailable
+    ? <GlassView glassEffectStyle="regular" style={StyleSheet.absoluteFill} />
+    : null
+);
+const _tabBarStyle = _glassEffectAvailable
+  ? { backgroundColor: 'transparent', borderTopColor: 'transparent' }
+  : { backgroundColor: surfaceColors.navigation };
 
 const _provideSelectionFeedback = (selected: boolean) => {
   if (!selected) void Haptics.selectionAsync().catch(() => undefined);
@@ -72,7 +84,7 @@ export default function TabLayout() {
   };
 
   return (
-    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: navigationColors.active, tabBarLabelStyle: { fontFamily: APP_TYPE.medium }, tabBarStyle: { backgroundColor: surfaceColors.navigation } }}>
+    <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: navigationColors.active, tabBarLabelStyle: { fontFamily: APP_TYPE.medium }, tabBarStyle: _tabBarStyle, tabBarBackground: _tabBarBackground }}>
       <Tabs.Screen name="today" listeners={_todayListeners} options={{ title: todayTabTitle(), tabBarButtonTestID: 'tab-today', tabBarIcon: TodayTabIcon }} />
       <Tabs.Screen name="history" listeners={_historyListeners} options={{ title: historyTabTitle(), tabBarButtonTestID: 'tab-history', tabBarIcon: HistoryTabIcon }} />
       <Tabs.Screen name="analytics" listeners={_analyticsListeners} options={{ title: analyticsTabTitle(), tabBarButtonTestID: 'tab-analytics', tabBarIcon: AnalyticsTabIcon }} />
