@@ -33,7 +33,7 @@ function response(data: Record<string, unknown>) {
           title: null,
           subtitle: null,
           body: null,
-          sound: null,
+          sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           categoryIdentifier: '',
           data,
         },

@@ -21,9 +21,7 @@ import {
   FEEDBACK_STATES,
 } from '@/constants';
 import { actionColors, overlayColors, palette, type } from '@/theme';
-import { feedbackMachine } from '../application/feedback.machine';
-
-type FeedbackActor = ReturnType<typeof useMachine<typeof feedbackMachine>>[2];
+import { feedbackMachine, type FeedbackActor } from '../application/feedback.machine';
 
 const FeedbackContext = createContext<FeedbackActor | null>(null);
 

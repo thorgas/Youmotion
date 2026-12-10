@@ -98,7 +98,7 @@ export const exportDataArchive = Effect.fn('DataArchiveRepository.export')(() =>
       const date = new Date().toISOString().slice(0, 10);
       const file = new File(Paths.cache, `youmotion-backup-${date}.json`);
       file.create({ overwrite: true, intermediates: true });
-      file.write(encoded);
+      await file.write(encoded);
       await Sharing.shareAsync(file.uri, {
         dialogTitle: 'Save your Youmotion backup',
         mimeType: 'application/json',

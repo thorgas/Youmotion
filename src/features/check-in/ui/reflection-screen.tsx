@@ -19,6 +19,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import assert from '@/assert';
@@ -462,7 +463,7 @@ export function ReflectionNoteHeader() {
 function ReflectionNoteStep() {
   const actor = useAppNavigationActor();
   const snapshot = useSelector(actor, _selectSnapshot);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const window = useWindowDimensions();
   const keyboard = useKeyboardState((state) => ({
     height: state.height,
