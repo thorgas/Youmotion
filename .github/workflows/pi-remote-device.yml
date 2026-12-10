@@ -4,13 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Target mobile platform (android or ios)
+        description: Target mobile platform
         required: true
         type: choice
         options:
           - android
           - ios
-        default: android
       bundle_id:
         description: Application bundle ID or Android package ID
         required: false
@@ -26,17 +25,35 @@ on:
         required: false
         type: number
         default: 15
+      install_app:
+        description: Install and open the cached Youmotion dev-client build served by Metro
+        required: false
+        type: boolean
+        default: true
+      app_ref:
+        description: Youmotion ref Metro serves JavaScript from
+        required: false
+        type: string
+        default: main
 
 jobs:
   remote-device:
     runs-on: ${{ inputs.platform == 'ios' && 'macos-26' || 'ubuntu-latest' }}
-    timeout-minutes: 45
+    timeout-minutes: 130
+    env:
+      NATIVE_CACHE_KEY: ${{ inputs.install_app && (inputs.platform == 'ios' && vars.PI_ACTION_NATIVE_CACHE_KEY || vars.PI_ACTION_ANDROID_NATIVE_CACHE_KEY) || '' }}
     steps:
+      - name: Checkout target repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.app_ref }}
+          path: target
+
       - name: Checkout pi-action
         uses: actions/checkout@v4
         with:
           repository: thorgas/pi-action
-          ref: c9723efff4bb2cf38ea5405d87f65934db802984
+          ref: 7f0eadba15344b3a020042d268f1869e47b599f1
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
@@ -62,12 +79,28 @@ jobs:
           fi
           echo "CLOUDFLARED_PATH=$(command -v cloudflared)" >> "$GITHUB_ENV"
 
+      - name: Restore cached native app
+        if: env.NATIVE_CACHE_KEY != ''
+        uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809
+        with:
+          path: ${{ runner.temp }}/pi-action-native-cache
+          key: ${{ env.NATIVE_CACHE_KEY }}
+          fail-on-cache-miss: true
+
+      - name: Start Metro for the cached app
+        if: env.NATIVE_CACHE_KEY != ''
+        shell: bash
+        run: |
+          corepack enable
+          pi-action/tooling/github-actions/remote-device-app.sh metro "$GITHUB_WORKSPACE/target" "$RUNNER_TEMP/pi-action-native-cache"
+
       - name: Boot Android Emulator
         if: inputs.platform == 'android'
         shell: bash
         run: |
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
           sdkmanager "system-images;android-35;google_apis;x86_64" >/dev/null
           export ANDROID_AVD_HOME="$HOME/.android/avd"
@@ -79,7 +112,6 @@ jobs:
             ls -la "$ANDROID_AVD_HOME" "$HOME/.config/.android/avd" 2>/dev/null || true
             exit 1
           fi
-          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm || true; fi
           nohup emulator -avd pi-remote-avd -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 >/tmp/emulator.log 2>&1 &
           EMU_PID=$!
           for _ in $(seq 1 120); do
@@ -111,6 +143,22 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           echo "REMOTE_DEVICE_ID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Install and open the cached app
+        if: env.NATIVE_CACHE_KEY != ''
+        shell: bash
+        run: |
+          pi-action/tooling/github-actions/remote-device-app.sh install "${{ inputs.platform }}" "$REMOTE_DEVICE_ID" "${{ inputs.bundle_id }}" "$RUNNER_TEMP/pi-action-native-cache" "exp+youmotion"
+
+      - name: Prepare agent-device iOS runner
+        if: inputs.platform == 'ios'
+        working-directory: pi-action
+        shell: bash
+        run: |
+          export AGENT_DEVICE_STATE_DIR="$RUNNER_TEMP/agent-device-state"
+          mkdir -p "$AGENT_DEVICE_STATE_DIR"
+          echo "AGENT_DEVICE_STATE_DIR=$AGENT_DEVICE_STATE_DIR" >> "$GITHUB_ENV"
+          node_modules/.bin/agent-device prepare ios-runner --platform ios --udid "$REMOTE_DEVICE_ID" --session pi-remote-device --timeout 900000
 
       - name: Start authenticated remote device host
         working-directory: pi-action
