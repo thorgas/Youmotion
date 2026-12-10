@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: thorgas/pi-action
-          ref: d7c10e2c820c4941b38142569968d18e2f41f6e5
+          ref: 774e0d6879b7c5f0204ea3033011c5a43d371398
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
