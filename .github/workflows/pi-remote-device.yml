@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: thorgas/pi-action
-          ref: 774e0d6879b7c5f0204ea3033011c5a43d371398
+          ref: 9ed62404546ed7a5fb860467c2032dd5be9a68d8
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action
 
@@ -177,7 +177,7 @@ jobs:
             --cloudflared "$CLOUDFLARED_PATH" >/tmp/remote-host.log 2>&1 &
           HOST_PID=$!
           echo "REMOTE_HOST_PID=$HOST_PID" >> "$GITHUB_ENV"
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 240); do
             if grep -q '"RemoteDeviceHostReady"' /tmp/remote-host.log 2>/dev/null; then
               grep '"RemoteDeviceHostReady"' /tmp/remote-host.log | head -n 1 > /tmp/remote-device-ready.json
               cat /tmp/remote-device-ready.json
