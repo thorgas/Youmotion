@@ -12,6 +12,11 @@ on:
         type: string
         default: ios
         required: false
+      pullRequest:
+        description: Open same-repository pull request number (unused by scheduler)
+        required: false
+        default: ''
+        type: string
       issueNumber:
         description: Open issue number
         required: true
@@ -112,7 +117,11 @@ on:
         required: false
         default: ''
         type: string
-permissions: {}
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  actions: read
 concurrency:
   group: pi-action-${{ github.repository }}
   cancel-in-progress: false
@@ -143,7 +152,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 0cf1d7ceabc5524c97ca4f256af36515561d9159
+          ref: 55fcb5102fffef9ee227b79b10e8476b8f53e08f
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -227,7 +236,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 0cf1d7ceabc5524c97ca4f256af36515561d9159
+          ref: 55fcb5102fffef9ee227b79b10e8476b8f53e08f
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
