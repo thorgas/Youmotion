@@ -1,7 +1,61 @@
 name: pi-action session
+# The factory scheduler reads this run-name to track each issue's attempts; keep its format.
+run-name: >-
+  pi-action ${{ inputs.pullRequest && format('pr {0}', inputs.pullRequest) || format('issue {0}', inputs.issueNumber || github.event.issue.number) }} ${{ inputs.platform || 'ios' }} ${{ inputs.rerunArtifactId && 'handover' || 'fresh' }}
 on:
   issue_comment:
     types: [created]
+  workflow_call:
+    inputs:
+      platform:
+        description: Native platform from the reviewed profile
+        type: string
+        default: ios
+        required: false
+      issueNumber:
+        description: Open issue number
+        required: true
+        type: string
+      rerunArtifactId:
+        description: Exact encrypted checkpoint artifact ID to rerun; leave empty for a new task
+        required: false
+        default: ''
+        type: string
+      authorizeFreshAttempt:
+        description: Authorize a fresh six-hour attempt and profile request budget
+        required: false
+        default: false
+        type: boolean
+      browserProof:
+        description: Run deterministic browser acceptance on the final Pi QA candidate
+        required: false
+        default: false
+        type: boolean
+      prompt:
+        description: Optional task text; otherwise use the independently fetched issue title and body
+        required: false
+        default: ''
+        type: string
+      modelProvider:
+        description: Optional model provider override
+        required: false
+        default: ''
+        type: string
+      modelId:
+        description: Optional model ID override
+        required: false
+        default: ''
+        type: string
+      modelApi:
+        description: Optional model API override
+        required: false
+        default: ''
+        type: string
+      modelContextWindow:
+        description: Optional model context window override
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
     inputs:
       platform:
@@ -66,9 +120,10 @@ jobs:
   runner-environment:
     if: >-
       github.repository == 'thorgas/Youmotion' &&
-      github.actor == github.repository_owner &&
-      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
-       github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/pi run'))
+      ((github.actor == github.repository_owner &&
+        (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+         github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/pi run'))) ||
+       ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && inputs.issueNumber != ''))
     runs-on: ${{ inputs.platform == 'android' && 'ubuntu-latest' || 'macos-26' }}
     timeout-minutes: 10
     permissions:
@@ -88,7 +143,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 380e787dd80d34d4665507af3f5a83748ec0f70a
+          ref: 0cf1d7ceabc5524c97ca4f256af36515561d9159
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -126,9 +181,10 @@ jobs:
     needs: runner-environment
     if: >-
       github.repository == 'thorgas/Youmotion' &&
-      github.actor == github.repository_owner &&
-      (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
-       github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/pi run'))
+      ((github.actor == github.repository_owner &&
+        (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) ||
+         github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '/pi run'))) ||
+       ((github.event_name == 'schedule' || github.event_name == 'workflow_run') && inputs.issueNumber != ''))
     runs-on: ${{ needs.runner-environment.outputs.runner-image }}
     timeout-minutes: ${{ fromJSON(needs.runner-environment.outputs.job-timeout-minutes) }}
     permissions:
@@ -138,6 +194,10 @@ jobs:
       actions: read
     env:
       PI_ACTION_PLATFORM: ${{ inputs.platform || 'ios' }}
+      PI_ACTION_CALL_ISSUE_NUMBER: ${{ inputs.issueNumber || '' }}
+      PI_ACTION_CALL_PROMPT: ${{ inputs.prompt || '' }}
+      PI_ACTION_CALL_RERUN_ARTIFACT_ID: ${{ inputs.rerunArtifactId || '' }}
+      PI_ACTION_CALL_AUTHORIZE_FRESH_ATTEMPT: ${{ inputs.authorizeFreshAttempt == true }}
       PI_ACTION_JOB_TIMEOUT_MINUTES: ${{ needs.runner-environment.outputs.job-timeout-minutes }}
       PI_ACTION_CLEANUP_RESERVE_MS: ${{ needs.runner-environment.outputs.cleanup-reserve-ms }}
       PI_ACTION_RUNNER_ENVIRONMENT_HASH: ${{ needs.runner-environment.outputs.configuration-hash }}
@@ -167,7 +227,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 380e787dd80d34d4665507af3f5a83748ec0f70a
+          ref: 0cf1d7ceabc5524c97ca4f256af36515561d9159
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
