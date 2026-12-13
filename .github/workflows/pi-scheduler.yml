@@ -14,9 +14,13 @@ on:
         required: false
         default: false
         type: boolean
-permissions: {}
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
 concurrency:
-  group: pi-action-${{ github.repository }}
+  group: pi-factory-scheduler-${{ github.repository }}
   cancel-in-progress: false
 jobs:
   plan:
@@ -43,7 +47,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 3130855fbc7f1ccae6fb6753a1484a8884f16a6e
+          ref: 55fcb5102fffef9ee227b79b10e8476b8f53e08f
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
