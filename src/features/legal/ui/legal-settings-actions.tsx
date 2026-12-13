@@ -11,10 +11,10 @@ import {
 } from '@/constants';
 import type { AppLocale } from '@/localization/app-locale';
 import { palette, type } from '@/theme';
-import { legalDocumentsMachine } from '../application/legal-documents.machine';
+import { legalDocumentsMachine, type LegalDocumentsSnapshot } from '../application/legal-documents.machine';
 
 const _selectFailure = (
-  snapshot: ReturnType<ReturnType<typeof useMachine<typeof legalDocumentsMachine>>[2]['getSnapshot']>,
+  snapshot: LegalDocumentsSnapshot,
 ) => snapshot.matches(LEGAL_DOCUMENT_STATES.FAILURE);
 
 export function LegalSettingsActions({ locale }: { locale: AppLocale }) {

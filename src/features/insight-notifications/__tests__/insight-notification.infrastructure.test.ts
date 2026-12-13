@@ -114,19 +114,19 @@ describe('insight notification scheduler', () => {
     notifications.getAllScheduledNotificationsAsync.mockResolvedValueOnce([
       {
         identifier: batch.id,
-        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null,
+        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           data: { owner: INSIGHT_NOTIFICATION_OWNER, fingerprint } },
         trigger: null,
       },
       {
         identifier: 'stale-owned',
-        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null,
+        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           data: { owner: INSIGHT_NOTIFICATION_OWNER, fingerprint: 'stale' } },
         trigger: null,
       },
       {
         identifier: 'other-owner',
-        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null,
+        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           data: { owner: 'other' } },
         trigger: null,
       },
@@ -142,13 +142,13 @@ describe('insight notification scheduler', () => {
     notifications.getAllScheduledNotificationsAsync.mockResolvedValueOnce([
       {
         identifier: 'ours',
-        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null,
+        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           data: { owner: INSIGHT_NOTIFICATION_OWNER } },
         trigger: null,
       },
       {
         identifier: 'theirs',
-        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null,
+        content: { title: null, subtitle: null, body: null, categoryIdentifier: null, sound: null, launchImageName: null, badge: null, attachments: [], threadIdentifier: null,
           data: { owner: 'other' } },
         trigger: null,
       },

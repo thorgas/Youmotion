@@ -1,5 +1,5 @@
 import * as Schema from 'effect/Schema';
-import { setup } from 'xstate';
+import { setup, type SnapshotFrom } from 'xstate';
 
 import {
   LEGAL_DOCUMENT_EVENTS,
@@ -78,3 +78,5 @@ export const legalDocumentsMachine = setup({
     },
   },
 });
+
+export type LegalDocumentsSnapshot = SnapshotFrom<typeof legalDocumentsMachine>;
