@@ -1,0 +1,106 @@
+name: pi-action factory scheduler
+# Copy to .github/workflows/pi-scheduler.yml in the target repository next to pi-action.yml,
+# and pin the harness ref below to the same commit as pi-action.yml.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_run:
+    workflows: [pi-action session, pi-action factory scheduler]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: Plan only; report the decision without running a session
+        required: false
+        default: false
+        type: boolean
+permissions: {}
+concurrency:
+  group: pi-action-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: >-
+      github.repository == 'thorgas/Youmotion' &&
+      (github.event_name != 'workflow_dispatch' || github.actor == github.repository_owner) &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.head_branch == github.event.repository.default_branch &&
+         (github.event.workflow_run.name == 'pi-action session' || github.event.workflow_run.conclusion != 'success')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    outputs:
+      should_run: ${{ steps.plan.outputs.should_run }}
+      decision: ${{ steps.plan.outputs.decision }}
+      issue_number: ${{ steps.plan.outputs.issue_number }}
+      platform: ${{ steps.plan.outputs.platform }}
+      rerun_artifact_id: ${{ steps.plan.outputs.rerun_artifact_id }}
+      authorize_fresh_attempt: ${{ steps.plan.outputs.authorize_fresh_attempt }}
+    steps:
+      - name: Checkout immutable private harness
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          repository: thorgas/pi-action
+          ref: 0cf1d7ceabc5524c97ca4f256af36515561d9159
+          token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
+          path: pi-action-harness
+          persist-credentials: false
+      - name: Set up pinned Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.21.0
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
+        with:
+          version: 11.21.0
+          run_install: false
+      - name: Install the exact trusted harness dependency graph
+        working-directory: pi-action-harness
+        run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
+      - name: Plan next factory session
+        id: plan
+        working-directory: pi-action-harness
+        env:
+          READ_TOKEN: ${{ github.token }}
+          PI_ACTION_FACTORY_PLAN_ONLY: 'true'
+          PI_ACTION_FACTORY_LABEL: ${{ vars.PI_ACTION_FACTORY_LABEL }}
+          PI_ACTION_FACTORY_PLATFORM: ${{ vars.PI_ACTION_FACTORY_PLATFORM }}
+          PI_ACTION_FACTORY_MAX_ATTEMPTS: ${{ vars.PI_ACTION_FACTORY_MAX_ATTEMPTS }}
+          PI_ACTION_FACTORY_DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dryRun) || vars.PI_ACTION_FACTORY_PAUSED == 'true' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tokens="$(mktemp -d "$RUNNER_TEMP/pi-factory.XXXXXX")"
+          trap 'rm -rf "$tokens"' EXIT
+          printf '%s' "$READ_TOKEN" > "$tokens/read"
+          unset READ_TOKEN
+          PI_ACTION_SCHEDULER_READ_TOKEN_FILE="$tokens/read" \
+            node tooling/github-actions/factory-scheduler.mjs > "$RUNNER_TEMP/pi-factory-plan.json"
+          cat "$RUNNER_TEMP/pi-factory-plan.json"
+      - name: Record scheduled run identity artifact
+        if: ${{ steps.plan.outputs.should_run == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.plan.outputs.artifact_name }}
+          path: ${{ runner.temp }}/pi-factory-plan.json
+          retention-days: 7
+          if-no-files-found: error
+  session:
+    needs: plan
+    if: ${{ needs.plan.outputs.should_run == 'true' }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    uses: ./.github/workflows/pi-action.yml
+    with:
+      platform: ${{ needs.plan.outputs.platform }}
+      issueNumber: ${{ needs.plan.outputs.issue_number }}
+      rerunArtifactId: ${{ needs.plan.outputs.rerun_artifact_id }}
+      authorizeFreshAttempt: ${{ needs.plan.outputs.authorize_fresh_attempt == 'true' }}
+    secrets: inherit
