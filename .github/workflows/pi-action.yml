@@ -152,7 +152,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 18bb37a99a7aa1fa5e8f2b36acd030fc7028a18f
+          ref: 81089d581449b8ccd5f2b0ebc6d75e94e97885fd
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -236,7 +236,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 18bb37a99a7aa1fa5e8f2b36acd030fc7028a18f
+          ref: 81089d581449b8ccd5f2b0ebc6d75e94e97885fd
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -473,6 +473,9 @@ jobs:
       - name: Run the shared session with scoped artifact runtime authority
         if: ${{ !env.ACT }}
         uses: ./pi-action-harness/tooling/github-actions/session-action
+      - name: Export fallback encrypted checkpoint on failure or cancel
+        if: ${{ !success() && !env.ACT }}
+        uses: ./pi-action-harness/tooling/github-actions/checkpoint-fallback-action
       - name: Dispose temporary runtime credential files
         if: ${{ always() && !env.ACT }}
         working-directory: ${{ runner.temp }}
