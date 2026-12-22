@@ -1,8 +1,7 @@
 name: factory-engine-benchmark
-# Copy to .github/workflows/factory-bench.yml in any target repository ONLY after quiet hours
-# when you explicitly decide to enable public runner execution.
+# Copy to .github/workflows/factory-bench.yml in any target repository next to pi-action.yml.
 # - Strictly 1 active runner at a time (cancel-in-progress: false)
-# - Respects FACTORY_BENCH_QUIET_START / FACTORY_BENCH_QUIET_END (default 08-19)
+# - Respects FACTORY_BENCH_LOCAL_ONLY and quiet hours (default 08-19)
 # - Keeps ALL candidate branches & draft PRs open and visible for manual UAC + score overrides
 on:
   schedule:
@@ -12,12 +11,23 @@ on:
   workflow_dispatch:
     inputs:
       dryRun:
-        description: Plan and render locally without opening public PRs
+        description: Plan and check guard only without launching pi-action
         required: false
         default: true
         type: boolean
+      issueNumber:
+        description: Open issue number to benchmark
+        required: false
+        default: ''
+        type: string
+      platform:
+        description: Native platform runner tier
+        required: false
+        default: android
+        type: choice
+        options: [android, ios]
       bundleId:
-        description: Factory bundle ID to test (blank uses next queued bundle)
+        description: Factory bundle ID label for this run
         required: false
         default: ''
         type: string
@@ -46,7 +56,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 0b9c0189b3ca0eea36d629506d02d9324eae4136
+          ref: 9056a9c0e5232aa208c55de4669ee40634e5676d
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -76,17 +86,22 @@ jobs:
           '
 
   benchmark-guard:
-    if: github.event_name != 'issue_comment'
+    if: >-
+      github.event_name != 'issue_comment' &&
+      (github.event_name != 'workflow_dispatch' || github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       public_allowed: ${{ steps.window.outputs.public_allowed }}
+      should_run: ${{ steps.window.outputs.should_run }}
+      issue_number: ${{ steps.window.outputs.issue_number }}
+      platform: ${{ steps.window.outputs.platform }}
     steps:
       - name: Checkout immutable private harness
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 0b9c0189b3ca0eea36d629506d02d9324eae4136
+          ref: 9056a9c0e5232aa208c55de4669ee40634e5676d
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -102,15 +117,40 @@ jobs:
       - name: Install trusted harness dependencies
         working-directory: pi-action-harness
         run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
-      - name: Check quiet hours & local-only guard
+      - name: Check quiet hours & resolve benchmark target
         id: window
         working-directory: pi-action-harness
         env:
           FACTORY_BENCH_LOCAL_ONLY: ${{ vars.FACTORY_BENCH_LOCAL_ONLY || 'true' }}
           FACTORY_BENCH_QUIET_START: ${{ vars.FACTORY_BENCH_QUIET_START || '8' }}
           FACTORY_BENCH_QUIET_END: ${{ vars.FACTORY_BENCH_QUIET_END || '19' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dryRun || false }}
+          INPUT_ISSUE: ${{ inputs.issueNumber || '' }}
+          INPUT_PLATFORM: ${{ inputs.platform || 'android' }}
         run: |
           status="$(node tooling/github-actions/factory-benchmark.mjs check-window)"
           echo "$status"
           allowed="$(node -e "console.log(JSON.parse(process.argv[1]).publicTraceAllowed)" "$status")"
+          should_run="false"
+          if [ "$allowed" = "true" ] && [ "$DRY_RUN" != "true" ] && [ -n "$INPUT_ISSUE" ]; then
+            should_run="true"
+          fi
           echo "public_allowed=$allowed" >> "$GITHUB_OUTPUT"
+          echo "should_run=$should_run" >> "$GITHUB_OUTPUT"
+          echo "issue_number=$INPUT_ISSUE" >> "$GITHUB_OUTPUT"
+          echo "platform=$INPUT_PLATFORM" >> "$GITHUB_OUTPUT"
+
+  benchmark-session:
+    needs: benchmark-guard
+    if: ${{ needs.benchmark-guard.outputs.should_run == 'true' }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    uses: ./.github/workflows/pi-action.yml
+    with:
+      platform: ${{ needs.benchmark-guard.outputs.platform }}
+      issueNumber: ${{ needs.benchmark-guard.outputs.issue_number }}
+      authorizeFreshAttempt: true
+    secrets: inherit
