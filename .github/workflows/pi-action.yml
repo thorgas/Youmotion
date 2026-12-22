@@ -152,7 +152,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 126ecab75699b38306214589ad2f9dc46cc6b5ad
+          ref: 671e1304a896fda3e763116ac5f736de620b67c6
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -210,7 +210,7 @@ jobs:
       PI_ACTION_JOB_TIMEOUT_MINUTES: ${{ needs.runner-environment.outputs.job-timeout-minutes }}
       PI_ACTION_CLEANUP_RESERVE_MS: ${{ needs.runner-environment.outputs.cleanup-reserve-ms }}
       PI_ACTION_RUNNER_ENVIRONMENT_HASH: ${{ needs.runner-environment.outputs.configuration-hash }}
-      PI_ACTION_BROWSER_PROOF: ${{ github.event_name == 'workflow_dispatch' && inputs.browserProof == true && github.actor == github.repository_owner }}
+      PI_ACTION_BROWSER_PROOF: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.browserProof == true && github.actor == github.repository_owner }}
       PI_ACTION_MODEL_PROVIDER: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelProvider) || vars.PI_ACTION_MODEL_PROVIDER || 'ollama' }}
       PI_ACTION_MODEL_ID: ${{ (github.event_name == 'workflow_dispatch' && inputs.modelId) || vars.PI_ACTION_MODEL_ID }}
       PI_ACTION_MODEL_BASE_URL: ${{ vars.PI_ACTION_MODEL_BASE_URL }}
@@ -236,7 +236,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 126ecab75699b38306214589ad2f9dc46cc6b5ad
+          ref: 671e1304a896fda3e763116ac5f736de620b67c6
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -578,7 +578,7 @@ jobs:
             printf '%s\n' 'pi-action bootstrap did not produce a trusted session receipt; outcome and cleanup remain unknown.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Upload candidate-bound browser proof
-        if: ${{ always() && !env.ACT && github.event_name == 'workflow_dispatch' && inputs.browserProof == true && github.actor == github.repository_owner }}
+        if: ${{ always() && !env.ACT && (github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.browserProof == true && github.actor == github.repository_owner }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pi-action-candidate-browser-${{ github.run_id }}-${{ github.run_attempt }}

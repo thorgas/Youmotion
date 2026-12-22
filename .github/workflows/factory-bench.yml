@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 9056a9c0e5232aa208c55de4669ee40634e5676d
+          ref: 671e1304a896fda3e763116ac5f736de620b67c6
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 9056a9c0e5232aa208c55de4669ee40634e5676d
+          ref: 671e1304a896fda3e763116ac5f736de620b67c6
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -153,4 +153,114 @@ jobs:
       platform: ${{ needs.benchmark-guard.outputs.platform }}
       issueNumber: ${{ needs.benchmark-guard.outputs.issue_number }}
       authorizeFreshAttempt: true
+      browserProof: true
     secrets: inherit
+
+  publish-pr-visual-evidence:
+    needs: [benchmark-guard, benchmark-session]
+    if: ${{ always() && needs.benchmark-guard.outputs.should_run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Checkout immutable private harness
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          repository: thorgas/pi-action
+          ref: 671e1304a896fda3e763116ac5f736de620b67c6
+          token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
+          path: pi-action-harness
+          persist-credentials: false
+      - name: Set up pinned Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.21.0
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
+        with:
+          version: 11.21.0
+          run_install: false
+      - name: Install trusted harness dependencies
+        working-directory: pi-action-harness
+        run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
+      - name: Download session receipt and candidate screenshots
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/bench-artifacts
+      - name: Validate screenshots, publish to orphan evidence branch, and comment on draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          PLATFORM: ${{ needs.benchmark-guard.outputs.platform }}
+          ISSUE_NUMBER: ${{ needs.benchmark-guard.outputs.issue_number }}
+          BUNDLE_ID: ${{ inputs.bundleId || 'default-bundle' }}
+          ARTIFACTS_DIR: ${{ runner.temp }}/bench-artifacts
+        run: |
+          set -euo pipefail
+          receipt="$(find "$ARTIFACTS_DIR" -name 'hosted-receipt.json' | head -n 1 || true)"
+          if [ -z "$receipt" ]; then
+            echo "No hosted-receipt.json found; skipping PR visual evidence."
+            exit 0
+          fi
+          pr_num="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); console.log(r.draft ?? "");' "$receipt")"
+          if [ -z "$pr_num" ]; then
+            echo "No draft PR created by this run; skipping PR visual evidence."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/valid-shots"
+          shot_count=0
+          while IFS= read -r png; do
+            [ -z "$png" ] && continue
+            if node pi-action-harness/tooling/github-actions/factory-benchmark.mjs validate-screenshot --file "$png"; then
+              base="$(basename "$png")"
+              cp "$png" "$RUNNER_TEMP/valid-shots/$base"
+              shot_count=$((shot_count + 1))
+            fi
+          done < <(find "$ARTIFACTS_DIR" -type f -name '*.png' | sort)
+          if [ "$shot_count" -eq 0 ]; then
+            gh pr comment "$pr_num" --repo "$REPO" --body "⚠️ **Visual UAC blocked**: no valid candidate screenshots were captured for run \`$RUN_ID\` (\`$PLATFORM\`)."
+            exit 0
+          fi
+          ev_dir="$RUNNER_TEMP/evidence-repo"
+          git init "$ev_dir"
+          git -C "$ev_dir" config user.name "github-actions[bot]"
+          git -C "$ev_dir" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$ev_dir" remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          if git -C "$ev_dir" fetch --depth=1 origin pi-action-evidence 2>/dev/null; then
+            git -C "$ev_dir" checkout -B pi-action-evidence FETCH_HEAD
+          else
+            git -C "$ev_dir" checkout --orphan pi-action-evidence
+          fi
+          dest="evidence/run-${RUN_ID}-${PLATFORM}"
+          mkdir -p "$ev_dir/$dest"
+          cp "$RUNNER_TEMP/valid-shots/"*.png "$ev_dir/$dest/"
+          git -C "$ev_dir" add "$dest"
+          git -C "$ev_dir" commit -m "chore: attach validated ${PLATFORM} QA screenshots for PR #${pr_num} (run ${RUN_ID})"
+          git -C "$ev_dir" push origin HEAD:refs/heads/pi-action-evidence
+          ev_sha="$(git -C "$ev_dir" rev-parse HEAD)"
+          {
+            echo "## Visual Evidence & Human UAC — \`${PLATFORM}\` · Bundle \`${BUNDLE_ID}\`"
+            echo ""
+            echo "Captured live on \`${PLATFORM}\` (run [\`${RUN_ID}\`](https://github.com/${REPO}/actions/runs/${RUN_ID}) · issue #${ISSUE_NUMBER})."
+            echo ""
+            echo "| Capture | Preview |"
+            echo "| --- | :---: |"
+            for img in "$RUNNER_TEMP/valid-shots/"*.png; do
+              name="$(basename "$img")"
+              url="https://raw.githubusercontent.com/${REPO}/${ev_sha}/${dest}/${name}"
+              echo "| \`${name}\` | ![${name}](${url}) |"
+            done
+            echo ""
+            echo "### Fast Human UAC & Manual Score Override"
+            echo "- [ ] **Feature / fix works as intended** (verified in screenshots above)"
+            echo "- [ ] **UX & copy feel native with no visual regressions**"
+            echo "- [ ] **Code & tests are clean and merge-worthy**"
+            echo ""
+            echo "**Quick override command:** \`/bench score:90 uac:pass note:\"looks clean\"\`"
+          } > "$RUNNER_TEMP/pr-comment.md"
+          gh pr comment "$pr_num" --repo "$REPO" --body-file "$RUNNER_TEMP/pr-comment.md"
