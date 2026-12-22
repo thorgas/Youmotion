@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 671e1304a896fda3e763116ac5f736de620b67c6
+          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 671e1304a896fda3e763116ac5f736de620b67c6
+          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -158,7 +158,7 @@ jobs:
 
   publish-pr-visual-evidence:
     needs: [benchmark-guard, benchmark-session]
-    if: ${{ always() && needs.benchmark-guard.outputs.should_run == 'true' }}
+    if: ${{ needs.benchmark-guard.outputs.should_run == 'true' && needs.benchmark-session.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -170,7 +170,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 671e1304a896fda3e763116ac5f736de620b67c6
+          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -204,13 +204,13 @@ jobs:
           set -euo pipefail
           receipt="$(find "$ARTIFACTS_DIR" -name 'hosted-receipt.json' | head -n 1 || true)"
           if [ -z "$receipt" ]; then
-            echo "No hosted-receipt.json found; skipping PR visual evidence."
-            exit 0
+            echo "::error::benchmark-session succeeded without producing hosted-receipt.json"
+            exit 1
           fi
           pr_num="$(node -e 'const r = JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); console.log(r.draft ?? "");' "$receipt")"
           if [ -z "$pr_num" ]; then
-            echo "No draft PR created by this run; skipping PR visual evidence."
-            exit 0
+            echo "::error::benchmark-session succeeded without a draft PR number in hosted-receipt.json"
+            exit 1
           fi
           mkdir -p "$RUNNER_TEMP/valid-shots"
           shot_count=0
@@ -224,7 +224,8 @@ jobs:
           done < <(find "$ARTIFACTS_DIR" -type f -name '*.png' | sort)
           if [ "$shot_count" -eq 0 ]; then
             gh pr comment "$pr_num" --repo "$REPO" --body "⚠️ **Visual UAC blocked**: no valid candidate screenshots were captured for run \`$RUN_ID\` (\`$PLATFORM\`)."
-            exit 0
+            echo "::error::Zero valid candidate screenshots captured for PR #$pr_num"
+            exit 1
           fi
           ev_dir="$RUNNER_TEMP/evidence-repo"
           git init "$ev_dir"
