@@ -1,0 +1,116 @@
+name: factory-engine-benchmark
+# Copy to .github/workflows/factory-bench.yml in any target repository ONLY after quiet hours
+# when you explicitly decide to enable public runner execution.
+# - Strictly 1 active runner at a time (cancel-in-progress: false)
+# - Respects FACTORY_BENCH_QUIET_START / FACTORY_BENCH_QUIET_END (default 08-19)
+# - Keeps ALL candidate branches & draft PRs open and visible for manual UAC + score overrides
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: Plan and render locally without opening public PRs
+        required: false
+        default: true
+        type: boolean
+      bundleId:
+        description: Factory bundle ID to test (blank uses next queued bundle)
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+
+concurrency:
+  group: factory-bench-single-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  uac-override-sync:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request != null &&
+      github.actor == github.repository_owner &&
+      startsWith(github.event.comment.body, '/bench')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout immutable private harness
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          repository: thorgas/pi-action
+          ref: 0b9c0189b3ca0eea36d629506d02d9324eae4136
+          token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
+          path: pi-action-harness
+          persist-credentials: false
+      - name: Set up pinned Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.21.0
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
+        with:
+          version: 11.21.0
+          run_install: false
+      - name: Install trusted harness dependencies
+        working-directory: pi-action-harness
+        run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
+      - name: Parse manual /bench UAC & score override
+        working-directory: pi-action-harness
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          node -e '
+            import("./packages/handover/src/factory-benchmark.ts").then(({ parseBenchFeedbackCommand }) => {
+              const parsed = parseBenchFeedbackCommand(process.env.COMMENT_BODY ?? "");
+              console.log(JSON.stringify({ pr: Number(process.env.PR_NUMBER), parsed }));
+            });
+          '
+
+  benchmark-guard:
+    if: github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      public_allowed: ${{ steps.window.outputs.public_allowed }}
+    steps:
+      - name: Checkout immutable private harness
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          repository: thorgas/pi-action
+          ref: 0b9c0189b3ca0eea36d629506d02d9324eae4136
+          token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
+          path: pi-action-harness
+          persist-credentials: false
+      - name: Set up pinned Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 24.21.0
+      - name: Set up pinned pnpm
+        uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda
+        with:
+          version: 11.21.0
+          run_install: false
+      - name: Install trusted harness dependencies
+        working-directory: pi-action-harness
+        run: pnpm install --frozen-lockfile --ignore-scripts --no-optimistic-repeat-install
+      - name: Check quiet hours & local-only guard
+        id: window
+        working-directory: pi-action-harness
+        env:
+          FACTORY_BENCH_LOCAL_ONLY: ${{ vars.FACTORY_BENCH_LOCAL_ONLY || 'true' }}
+          FACTORY_BENCH_QUIET_START: ${{ vars.FACTORY_BENCH_QUIET_START || '8' }}
+          FACTORY_BENCH_QUIET_END: ${{ vars.FACTORY_BENCH_QUIET_END || '19' }}
+        run: |
+          status="$(node tooling/github-actions/factory-benchmark.mjs check-window)"
+          echo "$status"
+          allowed="$(node -e "console.log(JSON.parse(process.argv[1]).publicTraceAllowed)" "$status")"
+          echo "public_allowed=$allowed" >> "$GITHUB_OUTPUT"
