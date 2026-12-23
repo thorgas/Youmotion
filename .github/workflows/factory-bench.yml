@@ -56,7 +56,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
+          ref: c96e1d39138193c563ad77733664673804f506b2
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
+          ref: c96e1d39138193c563ad77733664673804f506b2
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -170,7 +170,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c10ed9d0d3319eeb1f3204c49639bc3a42f1d559
+          ref: c96e1d39138193c563ad77733664673804f506b2
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -221,7 +221,7 @@ jobs:
               cp "$png" "$RUNNER_TEMP/valid-shots/$base"
               shot_count=$((shot_count + 1))
             fi
-          done < <(find "$ARTIFACTS_DIR" -type f -name '*.png' | sort)
+          done < <(find "$ARTIFACTS_DIR" -type f \( -name '*-authenticated-live-frame.png' -o -name '*-acknowledged-tap.png' -o -name '*-released-to-agent.png' \) | sort)
           if [ "$shot_count" -eq 0 ]; then
             gh pr comment "$pr_num" --repo "$REPO" --body "⚠️ **Visual UAC blocked**: no valid candidate screenshots were captured for run \`$RUN_ID\` (\`$PLATFORM\`)."
             echo "::error::Zero valid candidate screenshots captured for PR #$pr_num"
