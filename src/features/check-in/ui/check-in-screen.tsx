@@ -105,6 +105,13 @@ export function CheckInScreen() {
                   : <fbt desc="Question asking the user about their current feeling">How are you feeling right now?</fbt>}
               </ScreenHeading.TitleText>
             </ScreenHeading.Root>
+            <Text
+              accessibilityLabel="Drag from the center to log a moment"
+              style={styles.quickHint}
+              testID="today-quick-hint"
+            >
+              <fbt desc="Helper text guiding first-time users to drag from the center of the feeling pulse">Drag from the center to log a moment</fbt>
+            </Text>
           </View>
           <View style={styles.starCard} testID="today-pulse-card">
             <EmotionStar
@@ -159,6 +166,13 @@ const styles = StyleSheet.create({
   titleLayout: {
     letterSpacing: -0.6,
     maxWidth: 330,
+  },
+  quickHint: {
+    color: palette.inkMuted,
+    fontFamily: type.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 8,
   },
   starCard: {
     alignItems: 'center',
