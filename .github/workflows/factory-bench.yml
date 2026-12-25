@@ -33,6 +33,11 @@ on:
         required: false
         default: ''
         type: string
+      modelId:
+        description: Optional model ID override for this benchmark run
+        required: false
+        default: ''
+        type: string
       bundlePrompt:
         description: Factory bundle prompt prefix; empty runs the issue text unchanged
         required: false
@@ -63,7 +68,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 19929048078310da784d87205e8797890b2a8aed
+          ref: 7c48cceba28cc5fb60220150ed569981771824b0
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -133,7 +138,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 19929048078310da784d87205e8797890b2a8aed
+          ref: 7c48cceba28cc5fb60220150ed569981771824b0
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -207,6 +212,7 @@ jobs:
       authorizeFreshAttempt: true
       browserProof: true
       prompt: ${{ needs.benchmark-guard.outputs.prompt }}
+      modelId: ${{ inputs.modelId || '' }}
     secrets: inherit
 
   publish-pr-visual-evidence:
@@ -223,7 +229,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: 19929048078310da784d87205e8797890b2a8aed
+          ref: 7c48cceba28cc5fb60220150ed569981771824b0
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
