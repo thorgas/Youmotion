@@ -2,6 +2,8 @@ name: factory-engine-benchmark
 # Copy to .github/workflows/factory-bench.yml in any target repository next to pi-action.yml.
 # - Strictly 1 active runner at a time (cancel-in-progress: false)
 # - Respects FACTORY_BENCH_LOCAL_ONLY and quiet hours (default 08-19)
+# - Optional bundlePrompt (from `factory-benchmark.mjs build-prompt --bundle <manifest.json>`) is prepended to the issue text
+# - Optional /bench persistence: set vars.FACTORY_BENCH_LEDGER_REPO and secrets.FACTORY_BENCH_LEDGER_TOKEN
 # - Keeps ALL candidate branches & draft PRs open and visible for manual UAC + score overrides
 on:
   schedule:
@@ -31,6 +33,11 @@ on:
         required: false
         default: ''
         type: string
+      bundlePrompt:
+        description: Factory bundle prompt prefix; empty runs the issue text unchanged
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -56,7 +63,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c96e1d39138193c563ad77733664673804f506b2
+          ref: 19929048078310da784d87205e8797890b2a8aed
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -83,7 +90,31 @@ jobs:
               const parsed = parseBenchFeedbackCommand(process.env.COMMENT_BODY ?? "");
               console.log(JSON.stringify({ pr: Number(process.env.PR_NUMBER), parsed }));
             });
-          '
+          ' | tee "$RUNNER_TEMP/bench-override.json"
+      - name: Persist /bench override to the optional ledger repository
+        continue-on-error: true
+        env:
+          LEDGER_REPO: ${{ vars.FACTORY_BENCH_LEDGER_REPO }}
+          LEDGER_TOKEN: ${{ secrets.FACTORY_BENCH_LEDGER_TOKEN }}
+          SOURCE_TOKEN: ${{ github.token }}
+          SOURCE_REPO: ${{ github.repository }}
+          COMMENT_URL: ${{ github.event.comment.html_url }}
+          COMMENTED_AT: ${{ github.event.comment.created_at }}
+        run: |
+          set -euo pipefail
+          if [ -z "$LEDGER_REPO" ] || [ -z "$LEDGER_TOKEN" ]; then
+            echo "Ledger not configured; override logged only."
+            exit 0
+          fi
+          override="$RUNNER_TEMP/bench-override.json"
+          if [ "$(jq 'has("parsed")' "$override")" != "true" ]; then
+            echo "No valid /bench fields; nothing to persist."
+            exit 0
+          fi
+          branch="$(GH_TOKEN="$SOURCE_TOKEN" gh pr view "$(jq -r .pr "$override")" --repo "$SOURCE_REPO" --json headRefName --jq .headRefName)"
+          jq --arg repository "$SOURCE_REPO" --arg branch "$branch" --arg url "$COMMENT_URL" --arg at "$COMMENTED_AT" \
+            '{event_type: "factory-bench-override", client_payload: (. + {repository: $repository, branch: $branch, commentUrl: $url, updatedAt: $at})}' \
+            "$override" | GH_TOKEN="$LEDGER_TOKEN" gh api "repos/$LEDGER_REPO/dispatches" --input -
 
   benchmark-guard:
     if: >-
@@ -96,12 +127,13 @@ jobs:
       should_run: ${{ steps.window.outputs.should_run }}
       issue_number: ${{ steps.window.outputs.issue_number }}
       platform: ${{ steps.window.outputs.platform }}
+      prompt: ${{ steps.prompt.outputs.prompt }}
     steps:
       - name: Checkout immutable private harness
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c96e1d39138193c563ad77733664673804f506b2
+          ref: 19929048078310da784d87205e8797890b2a8aed
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
@@ -139,6 +171,26 @@ jobs:
           echo "should_run=$should_run" >> "$GITHUB_OUTPUT"
           echo "issue_number=$INPUT_ISSUE" >> "$GITHUB_OUTPUT"
           echo "platform=$INPUT_PLATFORM" >> "$GITHUB_OUTPUT"
+      - name: Compose bundle prompt with the issue text
+        id: prompt
+        if: ${{ steps.window.outputs.should_run == 'true' && inputs.bundlePrompt != '' }}
+        working-directory: pi-action-harness
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE_PROMPT: ${{ inputs.bundlePrompt }}
+          ISSUE_NUMBER: ${{ steps.window.outputs.issue_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$BUNDLE_PROMPT" > "$RUNNER_TEMP/bundle-prefix.md"
+          gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json title,body --jq '[.title, .body] | map(select(. != null and . != "")) | join("\n\n")' > "$RUNNER_TEMP/issue.md"
+          prompt="$(node tooling/github-actions/factory-benchmark.mjs build-prompt --prefix "$RUNNER_TEMP/bundle-prefix.md" --issue-body "$RUNNER_TEMP/issue.md")"
+          delimiter="PROMPT_$(openssl rand -hex 16)"
+          {
+            echo "prompt<<$delimiter"
+            printf '%s\n' "$prompt"
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
 
   benchmark-session:
     needs: benchmark-guard
@@ -154,6 +206,7 @@ jobs:
       issueNumber: ${{ needs.benchmark-guard.outputs.issue_number }}
       authorizeFreshAttempt: true
       browserProof: true
+      prompt: ${{ needs.benchmark-guard.outputs.prompt }}
     secrets: inherit
 
   publish-pr-visual-evidence:
@@ -170,7 +223,7 @@ jobs:
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           repository: thorgas/pi-action
-          ref: c96e1d39138193c563ad77733664673804f506b2
+          ref: 19929048078310da784d87205e8797890b2a8aed
           token: ${{ secrets.PI_ACTION_HARNESS_READ_TOKEN }}
           path: pi-action-harness
           persist-credentials: false
