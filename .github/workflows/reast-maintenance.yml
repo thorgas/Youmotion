@@ -1,0 +1,145 @@
+name: reast scheduled maintenance
+
+# Read-only scheduled maintenance audit for thorgas/Youmotion using thorgas/reast.
+# Security model (public repository):
+# - Never triggers on pull_request / pull_request_target / fork events.
+# - workflow_dispatch is restricted to the repository owner on the default branch.
+# - Top-level permissions are empty; job permissions are strictly contents: read.
+# - Every third-party action and the private thorgas/reast checkout are pinned to
+#   full commit SHAs with persist-credentials: false.
+# - All user inputs pass through env vars (never interpolated into run: blocks)
+#   and are validated against strict allowlists before execution.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      filter:
+        description: Optional package glob filter (e.g. expo-* or @expo/ui)
+        required: false
+        default: ''
+        type: string
+      aiMode:
+        description: AI mode for dependency analysis
+        required: false
+        default: off
+        type: choice
+        options: [off, judge, full]
+      skipAssess:
+        description: Skip factory readiness assessment
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: reast-maintenance-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  maintain-audit:
+    if: >-
+      github.repository == 'thorgas/Youmotion' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.actor == github.repository_owner &&
+        github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout target repository (default branch, no persisted credentials)
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          path: target-repo
+          persist-credentials: false
+
+      - name: Checkout pinned private reast tool
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          repository: thorgas/reast
+          ref: 1f56356ba9676e306cc52134168c44f91fcdf84e
+          token: ${{ secrets.REAST_READ_TOKEN }}
+          path: reast-tool
+          persist-credentials: false
+
+      - name: Set up pinned Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.3.14
+
+      - name: Install reast dependencies without lifecycle scripts
+        working-directory: reast-tool
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Run read-only reast maintenance audit
+        env:
+          INPUT_FILTER: ${{ inputs.filter || '' }}
+          INPUT_AI_MODE: ${{ inputs.aiMode || 'off' }}
+          INPUT_SKIP_ASSESS: ${{ inputs.skipAssess == true && 'true' || 'false' }}
+          REAST_OUTPUT_DIR: ${{ runner.temp }}/reast-out
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$REAST_OUTPUT_DIR"
+
+          case "$INPUT_AI_MODE" in
+            off|judge|full) ;;
+            *)
+              echo "Invalid aiMode: $INPUT_AI_MODE" >&2
+              exit 1
+              ;;
+          esac
+
+          args=(
+            maintain
+            --path "$GITHUB_WORKSPACE/target-repo"
+            --ai-mode "$INPUT_AI_MODE"
+            --dry-run
+            --json
+          )
+
+          if [ -n "$INPUT_FILTER" ]; then
+            if ! printf '%s' "$INPUT_FILTER" | grep -Eq '^[a-zA-Z0-9@/*._-]+$'; then
+              echo "Invalid filter characters: $INPUT_FILTER" >&2
+              exit 1
+            fi
+            args+=(--filter "$INPUT_FILTER")
+          fi
+
+          if [ "$INPUT_SKIP_ASSESS" = "true" ]; then
+            args+=(--skip-assess)
+          fi
+
+          bun "$GITHUB_WORKSPACE/reast-tool/bin/cli.ts" "${args[@]}" \
+            > "$REAST_OUTPUT_DIR/maintain-report.json"
+
+          bun -e '
+            const report = await Bun.file(process.env.REAST_OUTPUT_DIR + "/maintain-report.json").json();
+            const lines = [
+              "## Reast Scheduled Maintenance Audit",
+              "",
+              `- **Mode:** \`${report.dryRun ? "dry-run" : "live"}\``,
+              ...(report.readinessScore !== undefined
+                ? [`- **Factory readiness:** ${report.readinessScore}/100 (\`${report.readinessLevel ?? "unknown"}\`)`]
+                : []),
+              `- **Dependency updates found:** ${report.totalUpdates}`,
+              `- **Next step:** ${report.recommendedNextStep}`,
+            ];
+            await Bun.write(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+          '
+
+      - name: Upload maintenance audit report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: reast-maintenance-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/reast-out/maintain-report.json
+            ${{ runner.temp }}/reast-out/migration-instructions.json
+          retention-days: 14
+          if-no-files-found: ignore
+          include-hidden-files: false
