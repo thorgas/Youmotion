@@ -2,7 +2,7 @@ import { getPathsFromEvents, toDirectedGraph } from 'xstate/graph';
 import type {
   EventFromLogic,
   InputFrom,
-  StateFrom,
+  SnapshotFrom,
   StateValue,
 } from 'xstate';
 
@@ -115,7 +115,7 @@ describe('app navigation graph', () => {
 
   it('keeps the mapped onboarding replay inside its expected route sequence', () => {
     const [path] = getPathsFromEvents<
-      StateFrom<typeof appNavigationMachine>,
+      SnapshotFrom<typeof appNavigationMachine>,
       EventFromLogic<typeof appNavigationMachine>,
       InputFrom<typeof appNavigationMachine>
     >(appNavigationMachine, [

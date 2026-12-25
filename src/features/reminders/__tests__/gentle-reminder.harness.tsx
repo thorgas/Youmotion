@@ -3,7 +3,7 @@ import { screen } from '@react-native-harness/ui';
 import { createActor, type Actor } from 'xstate';
 import { useSelector } from '@xstate/react';
 import { createRef } from 'react';
-import { Platform, ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
+import { Platform, ScrollView, StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent, type LayoutChangeEvent, type ScrollViewProps, type ScrollViewInstance } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Effect from 'effect/Effect';
@@ -21,7 +21,7 @@ import { ReminderAssignmentId, ReminderTimestamp, type GuidingBeliefReminderAssi
 let actor: Actor<typeof appNavigationMachine> | undefined;
 let database: SurrealClient | undefined;
 let sentinelIdentifier: string | undefined;
-const scroll = createRef<ScrollView>();
+const scroll = createRef<ScrollViewInstance>();
 let scrollOffset = 0;
 let contentHeight = 0;
 let viewportHeight = 0;
@@ -63,7 +63,7 @@ async function captureEvidence(name: string) {
   if (!screenshot) throw new Error('Reminder screenshot is required.');
   const file = new File(Paths.cache, `gentle-reminder-${name}.png`);
   file.create({ overwrite: true });
-  file.write(screenshot.data);
+  file.writeSync(screenshot.data);
   console.log(`REMINDER_EVIDENCE ${file.uri}`);
 }
 

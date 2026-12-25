@@ -506,67 +506,6 @@ const reconcileStoredReminders =({
 
 // eslint-disable-next-line code-architecture/max-function-lines -- The factory encloses declarative XState data; nested leaf functions remain independently linted.
 export const createAppNavigationMachine = (runtime: AppNavigationRuntime) => setup({
-  states: {
-    [NAVIGATION_STATES.STARTING]: {},
-    [NAVIGATION_STATES.ONBOARDING]: {
-      states: {
-        [ONBOARDING_STATES.WELCOME]: {},
-        [ONBOARDING_STATES.PULSE]: {},
-        [ONBOARDING_STATES.EXAMPLE]: {},
-      },
-    },
-    [NAVIGATION_STATES.TABS]: {
-      states: {
-        [NAVIGATION_STATES.TODAY]: {
-          states: {
-            [CHECK_IN_STATES.IDLE]: {},
-            [CHECK_IN_STATES.EXPLORING]: {},
-          },
-        },
-        [NAVIGATION_STATES.HISTORY]: {},
-        [NAVIGATION_STATES.ANALYTICS]: {},
-        [NAVIGATION_STATES.SETTINGS]: {
-          states: {
-            [DATA_SAFETY_STATES.IDLE]: {},
-            [DATA_SAFETY_STATES.EXPORTING]: {},
-            [DATA_SAFETY_STATES.PICKING_ARCHIVE]: {},
-            [DATA_SAFETY_STATES.RESTORE_PREVIEW]: {},
-            [DATA_SAFETY_STATES.RESTORING]: {},
-            [DATA_SAFETY_STATES.DELETE_CONFIRMATION]: {},
-            [DATA_SAFETY_STATES.DELETING]: {},
-          },
-        },
-      },
-    },
-    [NAVIGATION_STATES.REFLECTION]: {},
-    [NAVIGATION_STATES.INSIGHT_NOTIFICATIONS]: {},
-    [CHECK_IN_STATES.SAVING]: {},
-    [CHECK_IN_STATES.BELIEF_SYSTEM]: {},
-    [CHECK_IN_STATES.BELIEF_SYSTEM_CATALOG]: {},
-    [CHECK_IN_STATES.BELIEF_SYSTEM_EDITOR]: {},
-    [CHECK_IN_STATES.PERSISTING_BELIEF_STATEMENT]: {},
-    [CHECK_IN_STATES.BELIEF_STATEMENT_FAILURE]: {},
-    [CHECK_IN_STATES.ATTACHING_BELIEF_SYSTEM]: {},
-    [CHECK_IN_STATES.BELIEF_SYSTEM_FAILURE]: {},
-    [CHECK_IN_STATES.GUIDING_BELIEF]: {},
-    [CHECK_IN_STATES.PERSISTING_GUIDING_BELIEF]: {},
-    [CHECK_IN_STATES.GUIDING_BELIEF_FAILURE]: {},
-    [CHECK_IN_STATES.SUCCESS]: {},
-    [CHECK_IN_STATES.FAILURE]: {},
-    [BELIEF_LIBRARY_STATES.LIBRARY]: {},
-    [BELIEF_LIBRARY_STATES.EDITOR]: {},
-    [BELIEF_LIBRARY_STATES.SAVING]: {},
-    [BELIEF_LIBRARY_STATES.RETIRING]: {},
-    [REMINDER_STATES.SETTINGS]: {},
-    [REMINDER_STATES.CHECKING_PERMISSION]: {},
-    [REMINDER_STATES.OFFER]: {},
-    [REMINDER_STATES.REQUESTING_PERMISSION]: {},
-    [REMINDER_STATES.PERMISSION_DENIED]: {},
-    [REMINDER_STATES.EDITOR]: {},
-    [REMINDER_STATES.SAVING]: {},
-    [REMINDER_STATES.ACTIVE]: {},
-    [REMINDER_STATES.GUIDING_BELIEF]: {},
-  },
   schemas: {
     context: Schema.standardSchemaV1(AppContextSchema),
     events: {
