@@ -189,6 +189,9 @@ export function SettingsScreen({
           <ScreenHeading.EyebrowText testID="settings-eyebrow"><fbt desc="Settings screen eyebrow heading">SETTINGS</fbt></ScreenHeading.EyebrowText>
           <ScreenHeading.TitleText style={styles.titleLayout}><fbt desc="Settings screen title">Your space.</fbt></ScreenHeading.TitleText>
         </ScreenHeading.Root>
+        <Text style={styles.privacyCaption} testID="settings-privacy-caption">
+          <fbt desc="Privacy reminder under the Settings heading">Your check-ins and beliefs stay strictly on-device.</fbt>
+        </Text>
         <Text style={styles.sectionHeading}>
           <fbt desc="Heading grouping app preferences in settings">PREFERENCES</fbt>
         </Text>
@@ -340,7 +343,14 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: palette.paper },
   safeArea: { flex: 1 },
   content: tabScreenContentStyle,
-  titleLayout: { marginBottom: 30 },
+  titleLayout: { marginBottom: 12 },
+  privacyCaption: {
+    fontFamily: type.regular,
+    color: palette.inkMuted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 24,
+  },
   sectionHeading: {
     fontFamily: type.semibold,
     color: palette.inkMuted,
